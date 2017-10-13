@@ -1,0 +1,40 @@
+From 27838c224dafce26e1f9973e5354b8c8c2f80cad Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Tue, 19 Sep 2017 06:59:20 -0700
+Subject: [PATCH] Revert "ARM: dts: msm: Early init changes for vendor image on
+ msm8996"
+
+This reverts commit 64f7a316bb532702374850470b5f37b9247b10d1.
+
+Change-Id: Ib000556990412e6e2afea26ef384e3ea91798252
+Signed-off-by: Vijaykumar Badiger <vbadig@codeaurora.org>
+---
+ arch/arm/boot/dts/qcom/msm8996.dtsi | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm/boot/dts/qcom/msm8996.dtsi b/arch/arm/boot/dts/qcom/msm8996.dtsi
+index b3c3554..505e325 100644
+--- a/arch/arm/boot/dts/qcom/msm8996.dtsi
++++ b/arch/arm/boot/dts/qcom/msm8996.dtsi
+@@ -186,9 +186,17 @@
+ 					dev = "/dev/block/platform/soc/7464900.sdhci/by-name/vendor";
+ 					type = "ext4";
+ 					mnt_flags = "ro,barrier=1,discard";
+-					fsmgr_flags = "wait,slotselect";
++					fsmgr_flags = "wait,verify";
+ 					status = "ok";
+ 				 };
++				 system {
++					compatible = "android,system";
++					dev = "/dev/block/platform/soc/7464900.sdhci/by-name/system";
++					type = "ext4";
++					mnt_flags = "ro,barrier=1,discard";
++					fsmgr_flags = "wait,verify";
++					status = "ok";
++				};
+ 			};
+ 		};
+ 	};
+-- 
+1.9.1
+

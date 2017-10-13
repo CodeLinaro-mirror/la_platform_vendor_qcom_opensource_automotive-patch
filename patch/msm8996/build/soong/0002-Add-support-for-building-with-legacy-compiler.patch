@@ -1,0 +1,259 @@
+From 6bfe6d0af54ebbaaadadf637c94051bb7111f321 Mon Sep 17 00:00:00 2001
+From: Pengxuan Zheng <pzheng@codeaurora.org>
+Date: Mon, 24 Apr 2017 21:25:06 -0700
+Subject: [PATCH] Add support for building with legacy compiler
+
+Change-Id: I741e340bc3e1055c2fd80ece42fe39d8d3ea59b6
+---
+ cc/builder.go       | 32 +++++++++++++----
+ cc/config/global.go | 99 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ cc/makevars.go      |  7 ++++
+ 3 files changed, 131 insertions(+), 7 deletions(-)
+
+diff --git a/cc/builder.go b/cc/builder.go
+index 873b117..3fe699a 100644
+--- a/cc/builder.go
++++ b/cc/builder.go
+@@ -371,6 +371,7 @@ func TransformSourceToObj(ctx android.ModuleContext, subdir string, srcFiles and
+ 			continue
+ 		}
+ 
++		var extraFlags string
+ 		if flags.clang {
+ 			switch ccCmd {
+ 			case "gcc":
+@@ -385,7 +386,12 @@ func TransformSourceToObj(ctx android.ModuleContext, subdir string, srcFiles and
+ 		ccDesc := ccCmd
+ 
+ 		if flags.clang {
+-			ccCmd = "${config.ClangBin}/" + ccCmd
++			if ctx.Device() && config.SDClang {
++				ccCmd = "${config.SDClangBin}/" + ccCmd
++				extraFlags = " ${config.SDClangFlags}"
++			} else {
++				ccCmd = "${config.ClangBin}/" + ccCmd
++			}
+ 		} else {
+ 			ccCmd = gccCmd(flags.toolchain, ccCmd)
+ 		}
+@@ -405,7 +411,7 @@ func TransformSourceToObj(ctx android.ModuleContext, subdir string, srcFiles and
+ 			Input:           srcFile,
+ 			OrderOnly:       deps,
+ 			Args: map[string]string{
+-				"cFlags": moduleCflags,
++				"cFlags": moduleCflags + extraFlags,
+ 				"ccCmd":  ccCmd,
+ 			},
+ 		})
+@@ -423,7 +429,7 @@ func TransformSourceToObj(ctx android.ModuleContext, subdir string, srcFiles and
+ 				// support exporting dependencies.
+ 				Implicit: objFile,
+ 				Args: map[string]string{
+-					"cFlags":    moduleToolingCflags,
++					"cFlags":    moduleToolingCflags + extraFlags,
+ 					"tidyFlags": flags.tidyFlags,
+ 				},
+ 			})
+@@ -567,8 +573,14 @@ func TransformObjToDynamicBinary(ctx android.ModuleContext,
+ 	crtBegin, crtEnd android.OptionalPath, groupLate bool, flags builderFlags, outputFile android.WritablePath) {
+ 
+ 	var ldCmd string
++	var extraFlags string
+ 	if flags.clang {
+-		ldCmd = "${config.ClangBin}/clang++"
++		if ctx.Device() && config.SDClang {
++			ldCmd = "${config.SDClangBin}/clang++"
++			extraFlags = " ${config.SDClangFlags}"
++		} else {
++			ldCmd = "${config.ClangBin}/clang++"
++		}
+ 	} else {
+ 		ldCmd = gccCmd(flags.toolchain, "g++")
+ 	}
+@@ -626,7 +638,7 @@ func TransformObjToDynamicBinary(ctx android.ModuleContext,
+ 			"ldCmd":    ldCmd,
+ 			"crtBegin": crtBegin.String(),
+ 			"libFlags": strings.Join(libFlagsList, " "),
+-			"ldFlags":  flags.ldFlags,
++			"ldFlags":  flags.ldFlags + extraFlags,
+ 			"crtEnd":   crtEnd.String(),
+ 		},
+ 	})
+@@ -713,8 +725,14 @@ func TransformObjsToObj(ctx android.ModuleContext, objFiles android.Paths,
+ 	flags builderFlags, outputFile android.WritablePath) {
+ 
+ 	var ldCmd string
++        var extraFlags string
+ 	if flags.clang {
+-		ldCmd = "${config.ClangBin}/clang++"
++		if ctx.Device() && config.SDClang {
++			ldCmd = "${config.SDClangBin}/clang++"
++			extraFlags = " ${config.SDClangFlags}"
++		} else {
++			ldCmd = "${config.ClangBin}/clang++"
++		}
+ 	} else {
+ 		ldCmd = gccCmd(flags.toolchain, "g++")
+ 	}
+@@ -726,7 +744,7 @@ func TransformObjsToObj(ctx android.ModuleContext, objFiles android.Paths,
+ 		Inputs:      objFiles,
+ 		Args: map[string]string{
+ 			"ldCmd":   ldCmd,
+-			"ldFlags": flags.ldFlags,
++			"ldFlags": flags.ldFlags + extraFlags,
+ 		},
+ 	})
+ }
+diff --git a/cc/config/global.go b/cc/config/global.go
+index 56de351..57c3de1 100644
+--- a/cc/config/global.go
++++ b/cc/config/global.go
+@@ -15,7 +15,11 @@
+ package config
+ 
+ import (
++	"encoding/json"
+ 	"fmt"
++	"os"
++	"path"
++	"strconv"
+ 	"strings"
+ 
+ 	"android/soong/android"
+@@ -71,6 +75,7 @@ var (
+ 	GccCppStdVersion          = "gnu++11"
+ 	ExperimentalCStdVersion   = "gnu11"
+ 	ExperimentalCppStdVersion = "gnu++1z"
++	SDClang                   = false
+ 
+ 	NdkMaxPrebuiltVersionInt = 24
+ 
+@@ -170,6 +175,100 @@ func init() {
+ 		}
+ 		return "", nil
+ 	})
++
++	setSdclangVars()
++}
++
++func setSdclangVars() {
++	sdclangPath := ""
++	sdclangAEFlag := ""
++	sdclangFlags := ""
++
++	product := os.Getenv("TARGET_PRODUCT")
++	androidRoot := os.Getenv("ANDROID_BUILD_TOP")
++	aeConfigPath := os.Getenv("SDCLANG_AE_CONFIG")
++	sdclangConfigPath := os.Getenv("SDCLANG_CONFIG")
++
++	type sdclangAEConfig struct {
++		SDCLANG_AE_FLAG string
++	}
++
++	// Load AE config file and set AE flag
++	aeConfigFile := path.Join(androidRoot, aeConfigPath)
++	if file, err := os.Open(aeConfigFile); err == nil {
++		decoder := json.NewDecoder(file)
++		aeConfig := sdclangAEConfig{}
++		if err := decoder.Decode(&aeConfig); err == nil {
++			sdclangAEFlag = aeConfig.SDCLANG_AE_FLAG
++		} else {
++			panic(err)
++		}
++	}
++
++	// Load SD Clang config file and set SD Clang variables
++	sdclangConfigFile := path.Join(androidRoot, sdclangConfigPath)
++	var sdclangConfig interface{}
++	if file, err := os.Open(sdclangConfigFile); err == nil {
++		decoder := json.NewDecoder(file)
++                // Parse the config file
++		if err := decoder.Decode(&sdclangConfig); err == nil {
++			config := sdclangConfig.(map[string]interface{})
++			// Retrieve the device specific block if it exists in the config file
++			if dev, ok := config[product]; ok {
++				devConfig := dev.(map[string]interface{})
++				// Check if SDCLANG is set
++				if _, ok := devConfig["SDCLANG"]; ok {
++					// If SDCLANG is set to true, set other variables accordingly
++					if sdclang := devConfig["SDCLANG"].(bool); sdclang {
++						SDClang = true
++						// SDCLANG_PATH is required if SDCLANG is set to true
++						if _, ok := devConfig["SDCLANG_PATH"]; ok {
++							sdclangPath = devConfig["SDCLANG_PATH"].(string)
++						} else {
++							panic("SDCLANG_PATH is required if SDCLANG is true")
++						}
++						// SDCLANG_FLAGS is optional
++						if _, ok := devConfig["SDCLANG_FLAGS"]; ok {
++							sdclangFlags = devConfig["SDCLANG_FLAGS"].(string)
++						}
++					}
++				}
++			}
++		} else {
++			panic(err)
++		}
++	} else {
++		fmt.Println(err)
++	}
++
++	// Override SDCLANG if the varialbe is set in the environment
++	if sdclang := os.Getenv("SDCLANG"); sdclang != "" {
++		if override, err := strconv.ParseBool(sdclang); err == nil {
++			SDClang = override
++		}
++	}
++
++	if SDClang {
++		// Sanity check SDCLANG_PATH
++		if envPath := os.Getenv("SDCLANG_PATH"); sdclangPath == "" && envPath == "" {
++			panic("SDCLANG_PATH can not be empty if SDCLANG is true")
++		}
++
++		// Override SDCLANG_PATH if the variable is set in the environment
++		pctx.VariableFunc("SDClangBin", func(config interface{}) (string, error) {
++			if override := config.(android.Config).Getenv("SDCLANG_PATH"); override != "" {
++				return override, nil
++			}
++			return sdclangPath, nil
++		})
++		// Override SDCLANG_COMMON_FLAGS if the variable is set in the environment
++		pctx.VariableFunc("SDClangFlags", func(config interface{}) (string, error) {
++			if override := config.(android.Config).Getenv("SDCLANG_COMMON_FLAGS"); override != "" {
++				return override, nil
++			}
++			return sdclangAEFlag + " " + sdclangFlags, nil
++		})
++	}
+ }
+ 
+ var HostPrebuiltTag = pctx.VariableConfigMethod("HostPrebuiltTag", android.Config.PrebuiltOS)
+diff --git a/cc/makevars.go b/cc/makevars.go
+index 8bdcf9f..5ca713a 100644
+--- a/cc/makevars.go
++++ b/cc/makevars.go
+@@ -17,6 +17,7 @@ package cc
+ import (
+ 	"fmt"
+ 	"sort"
++	"strconv"
+ 	"strings"
+ 
+ 	"android/soong/android"
+@@ -126,6 +127,12 @@ func makeVarsProvider(ctx android.MakeVarsContext) {
+ 	if len(deviceTargets) > 1 {
+ 		makeVarsToolchain(ctx, "2ND_", deviceTargets[1])
+ 	}
++
++	if config.SDClang {
++		ctx.Strict("SDCLANG", strconv.FormatBool(config.SDClang))
++		ctx.Strict("SDCLANG_PATH", "${config.SDClangBin}")
++		ctx.Strict("SDCLANG_COMMON_FLAGS", "${config.SDClangFlags}")
++	}
+ }
+ 
+ func makeVarsToolchain(ctx android.MakeVarsContext, secondPrefix string,
+-- 
+1.9.1
+

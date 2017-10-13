@@ -1,0 +1,87 @@
+From 0a2b8ca5b059d01736a3d22f2e00ccf747211037 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Thu, 12 Oct 2017 17:34:37 -0700
+Subject: [PATCH] thulium: O-MR1 bringup changes
+
+Disable A/B parttion and removed the bootjars.
+
+Change-Id: I33518fd93b34bec93937dd3f82001f42f781edfd
+---
+ fstab_AB_variant.qti |  4 +---
+ msm8996.mk           | 16 ++++++++--------
+ 2 files changed, 9 insertions(+), 11 deletions(-)
+
+diff --git a/fstab_AB_variant.qti b/fstab_AB_variant.qti
+index b4871fc..2acf77d 100644
+--- a/fstab_AB_variant.qti
++++ b/fstab_AB_variant.qti
+@@ -7,10 +7,8 @@
+ 
+ #<src>                                  <mnt_point>       <type>  <mnt_flags and options>                     <fs_mgr_flags>
+ /dev/block/bootdevice/by-name/system    /                 ext4    ro,barrier=1,discard                                wait,slotselect,verify
+-/dev/block/bootdevice/by-name/userdata  /data             ext4    noatime,nosuid,nodev,barrier=1,noauto_da_alloc,discard  wait,encryptable=footer
++/dev/block/bootdevice/by-name/userdata  /data             ext4    noatime,nosuid,nodev,barrier=1,noauto_da_alloc,discard  wait,forceencrypt=footer
+ /devices/soc/74a4900.sdhci/mmc_host*    /storage/sdcard1  vfat    nosuid,nodev                                        wait,voldmanaged=sdcard1:auto,encryptable=footer
+-#xhci-hcd.0.auto/usb* used for USB drive mounting on automotive
+-/devices/*/xhci-hcd.0.auto/usb*         auto              auto    defaults                                            voldmanaged=usb:auto,encryptable=userdata
+ /dev/block/bootdevice/by-name/misc      /misc             emmc    defaults                                            defaults
+ /dev/block/bootdevice/by-name/dsp       /dsp              ext4    ro,nosuid,nodev,barrier=1                           wait,slotselect
+ /dev/block/bootdevice/by-name/modem     /firmware         vfat    ro,shortname=lower,uid=1000,gid=1000,dmask=227,fmask=337,context=u:object_r:firmware_file:s0  wait,slotselect
+diff --git a/msm8996.mk b/msm8996.mk
+index adf8b10..5344768 100644
+--- a/msm8996.mk
++++ b/msm8996.mk
+@@ -15,7 +15,7 @@ ENABLE_VENDOR_IMAGE := true
+ endif
+ 
+ # Default A/B configuration.
+-ENABLE_AB ?= true
++ENABLE_AB ?= false
+ 
+ # Disable QTIC until it's brought up in split system/vendor
+ # configuration to avoid compilation breakage.
+@@ -23,7 +23,7 @@ ifeq ($(ENABLE_VENDOR_IMAGE), true)
+ #TARGET_USES_QTIC := false
+ endif
+ 
+-BOARD_HAVE_QCOM_FM := true
++BOARD_HAVE_QCOM_FM := false
+ TARGET_USES_NQ_NFC := false # bring-up hack
+ BOARD_FRP_PARTITION_NAME :=frp
+ 
+@@ -88,18 +88,19 @@ PRODUCT_DEVICE := msm8996
+ PRODUCT_BRAND := Android
+ PRODUCT_MODEL := MSM8996 for arm64
+ 
+-PRODUCT_BOOT_JARS += tcmiface
+-PRODUCT_BOOT_JARS += telephony-ext
++#PRODUCT_BOOT_JARS += tcmiface
++#PRODUCT_BOOT_JARS += telephony-ext
+ 
+ PRODUCT_PACKAGES += telephony-ext
+ 
+ ifneq ($(strip $(QCPATH)),)
++#Android oem shutdown hook
+ PRODUCT_BOOT_JARS += oem-services
+ endif
+ 
+-ifeq ($(strip $(BOARD_HAVE_QCOM_FM)),true)
+-PRODUCT_BOOT_JARS += qcom.fmradio
+-endif #BOARD_HAVE_QCOM_FM
++#ifeq ($(strip $(BOARD_HAVE_QCOM_FM)),true)
++#PRODUCT_BOOT_JARS += qcom.fmradio
++#endif #BOARD_HAVE_QCOM_FM
+ 
+ DEVICE_MANIFEST_FILE := device/qcom/msm8996/manifest.xml
+ DEVICE_MATRIX_FILE   := device/qcom/common/compatibility_matrix.xml
+@@ -255,7 +256,6 @@ PRODUCT_PACKAGES += android.hardware.health@1.0-impl \
+                    libhealthd.msm
+ 
+ PRODUCT_PACKAGES += android.hardware.automotive.vehicle@2.0-hal-service
+-PRODUCT_PACKAGES += android.hardware.automotive.vehicle@2.0-manager-lib-shared
+ PRODUCT_FULL_TREBLE_OVERRIDE := true
+ 
+ PRODUCT_VENDOR_MOVE_ENABLED := true
+-- 
+1.9.1
+

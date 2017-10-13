@@ -1,0 +1,27 @@
+From 52ddb9131fb21ad560411d5752b4ad762751e19c Mon Sep 17 00:00:00 2001
+From: Nivedita Sarkar <nsarkar@codeaurora.org>
+Date: Fri, 10 Mar 2017 10:49:22 -0800
+Subject: [PATCH 1/2] IMS: Add Ims Radio Service HAL files to build.
+
+- Need to add the directory that contains the HAL
+  and makefiles for Ims Radio Service to the build.
+
+Change-Id: I3dfecf2bd9a45c4f08dde650e369da4f2ddfaef4
+CRs-Fixed: 2018153
+---
+ root.bp | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/root.bp b/root.bp
+index 08f2ff8..9caefb3 100644
+--- a/root.bp
++++ b/root.bp
+@@ -35,4 +35,5 @@ optional_subdirs = [
+     "test/vts",
+     "test/vts-testcase/*",
+     "vendor/*/*",
++    "vendor/*/*/*/*/*",
+ ]
+-- 
+1.9.1
+

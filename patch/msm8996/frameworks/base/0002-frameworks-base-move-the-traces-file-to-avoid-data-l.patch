@@ -1,0 +1,79 @@
+From e90991931d8155184e39773e8fb296755770375a Mon Sep 17 00:00:00 2001
+From: Sachin Sharma <sachsh@codeaurora.org>
+Date: Tue, 5 Aug 2014 12:10:38 -0700
+Subject: [PATCH 2/3] frameworks/base: move the traces file to avoid data loss.
+
+If an ANR comes just after the framework reboot, the traces for
+the framework reboot will get over-written with the ANR traces
+So, We are missing the traces for the framework reboot which
+makes debugging the framework reboot difficult
+
+This patch will rename and will append a unique timestamp
+this trace file name for the framework reboot once the
+ActivityManager collects the traces. In case of multiple
+Watchdog Kills the trace file generated will have diffrent
+timestamp so that it does not get overwritten on multiple
+Watchdog kills
+
+Change-Id: I90cb400d06aa909c1560328de4751aa02dbb6858
+---
+ .../core/java/com/android/server/Watchdog.java     | 22 +++++++++++++++++++++-
+ 1 file changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/services/core/java/com/android/server/Watchdog.java b/services/core/java/com/android/server/Watchdog.java
+index 8d46d1e..5b59c16 100644
+--- a/services/core/java/com/android/server/Watchdog.java
++++ b/services/core/java/com/android/server/Watchdog.java
+@@ -52,6 +52,8 @@ import java.util.Arrays;
+ import java.util.Collections;
+ import java.util.HashSet;
+ import java.util.List;
++import java.util.Date;
++import java.text.SimpleDateFormat;
+ 
+ /** This class calls its monitor every minute. Killing this process if they don't return **/
+ public class Watchdog extends Thread {
+@@ -113,6 +115,7 @@ public class Watchdog extends Thread {
+     IActivityController mController;
+     boolean mAllowRestart = true;
+     final OpenFdMonitor mOpenFdMonitor;
++    SimpleDateFormat mTraceDateFormat = new SimpleDateFormat("dd_MMM_HH_mm_ss.SSS");
+ 
+     /**
+      * Used for checking status of handle threads and scheduling monitor callbacks.
+@@ -518,6 +521,23 @@ public class Watchdog extends Thread {
+             doSysRq('w');
+             doSysRq('l');
+ 
++            String tracesPath = SystemProperties.get("dalvik.vm.stack-trace-file", null);
++            String traceFileNameAmendment = "_SystemServer_WDT" + mTraceDateFormat.format(new Date());
++
++            if (tracesPath != null && tracesPath.length() != 0) {
++                File traceRenameFile = new File(tracesPath);
++                String newTracesPath;
++                int lpos = tracesPath.lastIndexOf (".");
++                if (-1 != lpos)
++                    newTracesPath = tracesPath.substring (0, lpos) + traceFileNameAmendment + tracesPath.substring (lpos);
++                else
++                    newTracesPath = tracesPath + traceFileNameAmendment;
++                traceRenameFile.renameTo(new File(newTracesPath));
++                tracesPath = newTracesPath;
++            }
++
++            final File newFd = new File(tracesPath);
++
+             // Try to add the error to the dropbox, but assuming that the ActivityManager
+             // itself may be deadlocked.  (which has happened, causing this statement to
+             // deadlock and the watchdog as a whole to be ineffective)
+@@ -525,7 +545,7 @@ public class Watchdog extends Thread {
+                     public void run() {
+                         mActivity.addErrorToDropBox(
+                                 "watchdog", null, "system_server", null, null,
+-                                subject, null, stack, null);
++                                subject, null, newFd, null);
+                     }
+                 };
+             dropboxThread.start();
+-- 
+1.9.1
+

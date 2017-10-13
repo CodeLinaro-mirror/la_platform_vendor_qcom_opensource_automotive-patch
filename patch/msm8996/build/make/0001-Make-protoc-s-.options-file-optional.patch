@@ -1,0 +1,29 @@
+From 7c4ca93d9467751471474934ff398503cf42e43b Mon Sep 17 00:00:00 2001
+From: David Ng <dave@codeaurora.org>
+Date: Thu, 8 Dec 2016 17:00:48 -0800
+Subject: [PATCH 1/2] Make protoc's .options file optional
+
+XYZ.proto isn't required to have XYZ.options.  Make
+the .options a build dependency only if it exists.
+
+Change-Id: I7f72a5d9672a4b9823449af47983a7d104935cc8
+---
+ core/binary.mk | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/core/binary.mk b/core/binary.mk
+index 7dd9a13..85fc222 100644
+--- a/core/binary.mk
++++ b/core/binary.mk
+@@ -872,7 +872,7 @@ my_proto_source_suffix := .c
+ my_proto_c_includes := external/nanopb-c
+ my_protoc_flags := --nanopb_out=$(proto_gen_dir) \
+     --plugin=external/nanopb-c/generator/protoc-gen-nanopb
+-my_protoc_deps := $(NANOPB_SRCS) $(proto_sources_fullpath:%.proto=%.options)
++my_protoc_deps := $(NANOPB_SRCS) $(wildcard $(proto_sources_fullpath:%.proto=%.options))
+ else
+ my_proto_source_suffix := $(LOCAL_CPP_EXTENSION)
+ ifneq ($(my_proto_source_suffix),.cc)
+-- 
+1.9.1
+

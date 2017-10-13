@@ -1,0 +1,29 @@
+From 7abdfbcd413d80ffef629bf0201dc1c322a2b21d Mon Sep 17 00:00:00 2001
+From: Divya Sharma <divyash@codeaurora.org>
+Date: Wed, 15 Feb 2017 15:09:36 -0800
+Subject: [PATCH] Bionic: Empty struct in C results in 0 size that is not
+ allowed
+
+Add a dummy member to empty structs.
+
+Change-Id: I432a8c40f163ef0e24c01ffe756650864338fb77
+---
+ libc/include/string.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/libc/include/string.h b/libc/include/string.h
+index c15fe4a..b63d860 100644
+--- a/libc/include/string.h
++++ b/libc/include/string.h
+@@ -161,7 +161,7 @@ size_t __strlcat_chk(char* _Nonnull __restrict, const char* _Nonnull __restrict,
+ /* Only used with FORTIFY, but some headers that need it undef FORTIFY, so we
+  * have the definition out here.
+  */
+-struct __bionic_zero_size_is_okay_t {};
++struct __bionic_zero_size_is_okay_t {char dummy;};
+ 
+ #if defined(__BIONIC_FORTIFY)
+ // These can share their implementation between gcc and clang with minimal
+-- 
+1.9.1
+

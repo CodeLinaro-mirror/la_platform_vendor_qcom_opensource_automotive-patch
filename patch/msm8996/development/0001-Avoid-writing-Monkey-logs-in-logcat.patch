@@ -1,0 +1,30 @@
+From 907cdeeaef932939d8e1c02c2a33787fd1544647 Mon Sep 17 00:00:00 2001
+From: spooja <spooja@codeaurora.org>
+Date: Wed, 7 Jun 2017 16:19:26 +0530
+Subject: [PATCH] Avoid writing Monkey logs in logcat.
+
+In case of any ANR, monkey is writing anr traces/procrank/meminfo to logcat
+and stdout. This is causing hang in logcat and so log collection stops whenever
+ANR occurs.
+
+Change-Id: Ib1be81f3209d51a3cbfa3c8c8d2917fd9d4b4697
+---
+ cmds/monkey/src/com/android/commands/monkey/Logger.java | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/cmds/monkey/src/com/android/commands/monkey/Logger.java b/cmds/monkey/src/com/android/commands/monkey/Logger.java
+index f03ff82..538bbf2 100644
+--- a/cmds/monkey/src/com/android/commands/monkey/Logger.java
++++ b/cmds/monkey/src/com/android/commands/monkey/Logger.java
+@@ -43,7 +43,7 @@ public abstract class Logger {
+     };
+ 
+     public static boolean stdout = true;
+-    public static boolean logcat = true;
++    public static boolean logcat = false;
+ 
+     public abstract void println(String s);
+ 
+-- 
+1.9.1
+

@@ -1,0 +1,28 @@
+From 12197ffe0b4f3283fd6d59c2bd88d136d325bbf0 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Fri, 18 Aug 2017 10:35:04 -0700
+Subject: [PATCH] display: Android O-MR1 compilation changes
+
+Remove the hidl-base shared library as its
+now part of hidl-transport.
+
+Change-Id: Id3baf6e80e103bb368e425e63dbe3a83b04f5bde
+---
+ libdisplayconfig/Android.mk | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/libdisplayconfig/Android.mk b/libdisplayconfig/Android.mk
+index 5e71391..f6f1d3e 100644
+--- a/libdisplayconfig/Android.mk
++++ b/libdisplayconfig/Android.mk
+@@ -8,6 +8,6 @@ LOCAL_HEADER_LIBRARIES        := display_headers
+ LOCAL_COPY_HEADERS            := DisplayConfig.h
+ LOCAL_SRC_FILES               := DisplayConfig.cpp
+ LOCAL_SHARED_LIBRARIES        := libhidlbase libhidltransport libutils \
+-                                 vendor.display.config@1.0 android.hidl.base@1.0
++                                 vendor.display.config@1.0
+ 
+ include $(BUILD_SHARED_LIBRARY)
+-- 
+1.9.1
+

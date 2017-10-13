@@ -1,0 +1,682 @@
+From e621a5f4a66b0db43e6ffbc3b30198f2d0297123 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Wed, 6 Sep 2017 14:54:28 -0700
+Subject: [PATCH] sepolicy: O-MR1 bringup changes
+
+Fix sepolicy related compilation issues.
+
+Change-Id: I0e73393b1eb93dc567b1e400a9deddcdf6512a76
+---
+ common/file.te                  |  28 +++++----
+ common/file_contexts            |   4 +-
+ common/hal_perf_default.te      |   4 +-
+ common/hwservice.te             |   2 +-
+ common/init_shell.te            |   2 +-
+ common/qvrd.te                  |  73 -----------------------
+ common/wfdservice.te            |  23 --------
+ common/wifidisplayhalservice.te |  56 ------------------
+ private/file.te                 |   4 +-
+ private/file_contexts           |   6 +-
+ private/qti-testscripts.te      |   6 +-
+ private/qvrd.te                 |  88 ---------------------------
+ private/untrusted_app_25.te     |   2 +-
+ private/wfdservice.te           | 128 ----------------------------------------
+ test/vendor-qti-testscripts.te  |   2 +-
+ 15 files changed, 31 insertions(+), 397 deletions(-)
+ delete mode 100644 common/qvrd.te
+ delete mode 100644 common/wfdservice.te
+ delete mode 100644 common/wifidisplayhalservice.te
+ delete mode 100644 private/qvrd.te
+ delete mode 100644 private/wfdservice.te
+
+diff --git a/common/file.te b/common/file.te
+index 4284d03..eece0af 100644
+--- a/common/file.te
++++ b/common/file.te
+@@ -12,7 +12,7 @@ type pps_socket, file_type;
+ 
+ # Define cnd socket and data file type
+ type cnd_socket, file_type, mlstrustedobject;
+-type cnd_data_file, file_type;
++type cnd_data_file, file_type , data_file_type;
+ 
+ # Define dpmd data file type
+ #type dpmd_socket, file_type;
+@@ -34,7 +34,7 @@ type persist_file, file_type;
+ type persist_bluetooth_file, file_type;
+ type persist_data_file, file_type;
+ type persist_drm_file, file_type;
+-type data_qsee_file, file_type;
++type data_qsee_file, file_type,data_file_type;
+ type data_qtee_file, file_type, data_file_type;
+ type persist_misc_file, file_type;
+ type persist_bms_file, file_type;
+@@ -103,7 +103,7 @@ type iop_data_file, file_type, data_file_type;
+ type spss_data_file, file_type, data_file_type;
+ 
+ #mm-qcamera-daemon socket
+-type camera_socket, file_type;
++type camera_socket, file_type, data_file_type;
+ 
+ #Socket node needed by ims_data daemon
+ type ims_socket, file_type;
+@@ -119,7 +119,7 @@ type ssgtzd_socket, file_type, mlstrustedobject;
+ 
+ #location file types
+ type location_data_file, file_type, data_file_type;
+-type location_socket, file_type;
++type location_socket, file_type, data_file_type;
+ type location_app_data_file, file_type, data_file_type;
+ 
+ #File types required by mdm-helper
+@@ -136,7 +136,7 @@ type sysfs_socinfo, fs_type, sysfs_type;
+ type sysfs_usb_uicc, sysfs_type, fs_type;
+ 
+ type qlogd_socket, file_type, mlstrustedobject;
+-type qlogd_data_file, file_type;
++type qlogd_data_file, file_type , data_file_type;
+ #Defines the files (configs, dumps, etc) used by display processes
+ type display_misc_file, file_type, data_file_type;
+ 
+@@ -145,7 +145,7 @@ type persist_display_file, file_type;
+ 
+ # IPA file types
+ type ipacm_socket, file_type;
+-type ipacm_data_file, file_type;
++type ipacm_data_file, file_type, data_file_type;
+ 
+ # Port-bridge file types
+ type port_bridge_data_file, file_type, data_file_type;
+@@ -165,8 +165,8 @@ type  proc_dirty_ratio, fs_type;
+ type mmi_socket, file_type;
+ 
+ # hbtp config file
+-type hbtp_cfg_file, file_type;
+-type hbtp_log_file, file_type;
++type hbtp_cfg_file, file_type,data_file_type;
++type hbtp_log_file, file_type,data_file_type;
+ type hbtp_kernel_sysfs, file_type, sysfs_type;
+ 
+ #Define the files written during the operation of usf
+@@ -193,8 +193,8 @@ type RIDL_socket, file_type;
+ # qti_logkit data files (privileged and public)
+ type qti_logkit_priv_data_file, file_type, data_file_type;
+ type qti_logkit_pub_data_file, file_type, data_file_type;
+-type qti_logkit_priv_socket, file_type;
+-type qti_logkit_pub_socket, file_type, mlstrustedobject;
++type qti_logkit_priv_socket, file_type, data_file_type;
++type qti_logkit_pub_socket, file_type, mlstrustedobject,data_file_type;
+ 
+ # used for /dsp files
+ type adsprpcd_file, file_type, mlstrustedobject;
+@@ -219,8 +219,8 @@ type dynamic_nv_data_file, file_type, data_file_type;
+ 
+ # Wifi Data file
+ type wifi_vendor_data_file, file_type, data_file_type;
+-type wifi_vendor_wpa_socket, file_type;
+-type wifi_vendor_hostapd_socket, file_type;
++type wifi_vendor_wpa_socket, file_type, data_file_type;
++type wifi_vendor_hostapd_socket, file_type, data_file_type;
+ 
+ # wififtmd socket file
+ type wififtmd_socket, file_type;
+@@ -269,7 +269,7 @@ type sysfs_bond0, fs_type, sysfs_type;
+ type sysfs_wigig, fs_type, sysfs_type;
+ 
+ # wigig_hostapd
+-type wigig_hostapd_socket, file_type;
++type wigig_hostapd_socket, file_type, data_file_type;
+ 
+ # ea sysfs files
+ type sysfs_ea, fs_type, sysfs_type;
+@@ -283,3 +283,5 @@ type sysfs_msm_power, fs_type, sysfs_type;
+ 
+ # Data type for QVOP
+ type qvop-daemon_data_file, file_type, data_file_type;
++
++type sysfs_video_device, dev_type, sysfs_type;
+diff --git a/common/file_contexts b/common/file_contexts
+index e876c1d..26023ad 100644
+--- a/common/file_contexts
++++ b/common/file_contexts
+@@ -265,7 +265,7 @@
+ /(vendor|system/vendor)/bin/btsnoop                             u:object_r:btsnoop_exec:s0
+ /(vendor|system/vendor)/bin/bt_logger                           u:object_r:bt_logger_exec:s0
+ /system/bin/wfdservice                          u:object_r:wfdservice_exec:s0
+-/(vendor|system/vendor)/bin/wifidisplayhalservice               u:object_r:wifidisplayhalservice_qti_exec:s0
++#/(vendor|system/vendor)/bin/wifidisplayhalservice               u:object_r:wifidisplayhalservice_qti_exec:s0
+ /(vendor|system/vendor)/bin/wcnss_filter        u:object_r:wcnss_filter_exec:s0
+ /(vendor|system/vendor)/bin/fmhal_service                       u:object_r:fmhal_service_exec:s0
+ /(vendor|system/vendor)/bin/usf_epos            u:object_r:usf_exec:s0
+@@ -383,7 +383,7 @@
+ /sys/devices(/platform)?/soc/[a-z0-9]+.qcom,mdss_cam/video4linux/video[0-33]/name(/.*)?   u:object_r:sysfs_graphics:s0
+ /sys/devices(/platform)?/soc/[a-z0-9]+.qcom,mdss_rotator/video4linux/video[0-33]/name(/.*)?   u:object_r:sysfs_graphics:s0
+ /sys/devices(/platform)?/soc/[a-z0-9]+.qcom,mdss_rotator/caps       u:object_r:sysfs_graphics:s0
+-/sys/devices(/platform)?/soc/[a-z0-9]+.qcom,vidc/video4linux/video[0-33]/name(/.*)?   u:object_r:video_device:s0
++/sys/devices(/platform)?/soc/[a-z0-9]+.qcom,vidc/video4linux/video[0-33]/name(/.*)?   u:object_r:sysfs_video_device:s0
+ /sys/devices(/platform)?/soc/[a-z0-9]+.qcom,cci/[a-z0-9]+.qcom,cci:qcom,camera@[0-2]/video4linux/video[0-33]/name(/.*)?   u:object_r:sysfs_graphics:s0
+ /sys/bus/platform/drivers/xhci_msm_hsic(/.*)?                       u:object_r:sysfs_hsic:s0
+ /sys/devices/msm_hsic_host/host_ready                               u:object_r:sysfs_hsic_host_rdy:s0
+diff --git a/common/hal_perf_default.te b/common/hal_perf_default.te
+index eec7101..414d8c2 100644
+--- a/common/hal_perf_default.te
++++ b/common/hal_perf_default.te
+@@ -35,8 +35,8 @@ init_daemon_domain(hal_perf_default)
+ binder_call(hal_perf_client, hal_perf_server)
+ 
+ # Add hwservice related rules
+-add_hwservice(hal_perf_server, hal_perf_hwservice)
+-allow hal_perf_client hal_perf_hwservice:hwservice_manager find;
++#add_hwservice(hal_perf_server, hal_perf_hwservice)
++#allow hal_perf_client hal_perf_hwservice:hwservice_manager find;
+ 
+ allow hal_perf cgroup:file r_file_perms;
+ allow hal_perf_default proc:file rw_file_perms;
+diff --git a/common/hwservice.te b/common/hwservice.te
+index 551b534..31efdcc 100644
+--- a/common/hwservice.te
++++ b/common/hwservice.te
+@@ -31,7 +31,7 @@ type hal_display_postproc_hwservice, hwservice_manager_type;
+ type hal_hbtp_hwservice, hwservice_manager_type;
+ type hal_dpmqmi_hwservice, hwservice_manager_type;
+ type hal_imsrtp_hwservice, hwservice_manager_type;
+-type hal_perf_hwservice, hwservice_manager_type, untrusted_app_visible_hwservice;
++type hal_perf_hwservice, hwservice_manager_type;
+ type wifidisplayhalservice_hwservice, hwservice_manager_type;
+ type hal_iop_hwservice, hwservice_manager_type;
+ type hal_alarm_qti_hwservice, hwservice_manager_type;
+diff --git a/common/init_shell.te b/common/init_shell.te
+index 0e5c980..ca4d956 100644
+--- a/common/init_shell.te
++++ b/common/init_shell.te
+@@ -120,7 +120,7 @@ allow qti_init_shell { serial_device userdebug_or_eng(`qdss_device') }:chr_file
+ 
+ 
+ allow qti_init_shell {
+-    { sysfs_type - usermodehelper }
++    { sysfs_type - usermodehelper -sysfs_usermodehelper }
+     sysfs_devices_system_cpu
+     sysfs_thermal
+     sysfs_lowmemorykiller
+diff --git a/common/qvrd.te b/common/qvrd.te
+deleted file mode 100644
+index a7fdf0f..0000000
+--- a/common/qvrd.te
++++ /dev/null
+@@ -1,73 +0,0 @@
+-# Copyright (c) 2016, The Linux Foundation. All rights reserved.
+-#
+-# Redistribution and use in source and binary forms, with or without
+-# modification, are permitted provided that the following conditions are
+-# met:
+-#     * Redistributions of source code must retain the above copyright
+-#       notice, this list of conditions and the following disclaimer.
+-#     * Redistributions in binary form must reproduce the above
+-#       copyright notice, this list of conditions and the following
+-#       disclaimer in the documentation and/or other materials provided
+-#       with the distribution.
+-#     * Neither the name of The Linux Foundation nor the names of its
+-#       contributors may be used to endorse or promote products derived
+-#       from this software without specific prior written permission.
+-#
+-# THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+-# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+-# ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+-# BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+-# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+-# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+-# BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+-# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+-# OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+-# IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+-
+-#
+-# General
+-#
+-
+-userdebug_or_eng(` allow qvrd diag_device:chr_file rw_file_perms');
+-r_dir_file(qvrd, vendor_file)
+-r_dir_file(qvrd, sysfs_kgsl)
+-
+-#
+-# Sensors
+-#
+-
+-# Allow access to ADSP & SLPI
+-allow qvrd { ion_device qdsp_device dsp_device }:chr_file r_file_perms;
+-
+-# Allow access to adsprpcd
+-r_dir_file(qvrd, adsprpcd_file);
+-
+-# Allow access to sensor1 API
+-allow qvrd persist_file:dir r_dir_perms;
+-allow qvrd sensors_persist_file:dir r_dir_perms;
+-allow qvrd sensors_persist_file:file r_file_perms;
+-
+-#
+-# Display
+-#
+-
+-# Allow access to /sys/devices/virtual/graphics/fb* for lineptr interrupts
+-allow qvrd sysfs_graphics:file rw_file_perms;
+-
+-#
+-# Camera
+-#
+-
+-hal_client_domain(qvrd, hal_camera);
+-set_prop(qvrd, camera_prop)
+-
+-# Allow access to camera HAL
+-allow qvrd { gpu_device video_device camera_device sensors_device }:chr_file rw_file_perms;
+-
+-
+-#
+-# Perfd
+-#
+-
+-hal_client_domain(qvrd, hal_perf);
+diff --git a/common/wfdservice.te b/common/wfdservice.te
+deleted file mode 100644
+index e52c23e..0000000
+--- a/common/wfdservice.te
++++ /dev/null
+@@ -1,23 +0,0 @@
+-#allow access to sysfs to know HDMI repeater state
+-allow wfdservice sysfs_graphics:file rw_file_perms;
+-allow wfdservice sysfs_graphics:dir r_dir_perms;
+-
+-#Allow access to firmware files for HDCP session
+-r_dir_file(wfdservice, firmware_file)
+-
+-
+-#Allow hardware binder use
+-hwbinder_use(wfdservice)
+-get_prop(wfdservice, hwservicemanager_prop)
+-
+-#Allow hal graphics mapper permissions
+-hal_client_domain(wfdservice, hal_graphics_composer);
+-
+-#Allow hal graphics allocator permissions
+-hal_client_domain(wfdservice, hal_graphics_allocator);
+-
+-hal_client_domain(wfdservice, wifidisplayhalservice);
+-
+-#Denial seen - SELinux : avc:  denied  { find } for interface=com.qualcomm.qti.wifidisplayhal::IHDCPSession
+-#pid=3530 scontext=u:r:wfdservice:s0 tcontext=u:object_r:wifidisplayhalservice_hwservice:s0 tclass=hwservice_manager
+-allow wfdservice wifidisplayhalservice_hwservice:hwservice_manager find;
+diff --git a/common/wifidisplayhalservice.te b/common/wifidisplayhalservice.te
+deleted file mode 100644
+index 71abb2c..0000000
+--- a/common/wifidisplayhalservice.te
++++ /dev/null
+@@ -1,56 +0,0 @@
+-# Copyright (c) 2017, The Linux Foundation. All rights reserved.
+-#
+-# Redistribution and use in source and binary forms, with or without
+-# modification, are permitted provided that the following conditions are
+-# met:
+-#     * Redistributions of source code must retain the above copyright
+-#       notice, this list of conditions and the following disclaimer.
+-#     * Redistributions in binary form must reproduce the above
+-#       copyright notice, this list of conditions and the following
+-#       disclaimer in the documentation and/or other materials provided
+-#       with the distribution.
+-#     * Neither the name of The Linux Foundation nor the names of its
+-#       contributors may be used to endorse or promote products derived
+-#       from this software without specific prior written permission.
+-#
+-# THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+-# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+-# ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+-# BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+-# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+-# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+-# BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+-# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+-# OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+-# IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+-
+-#Define Domain
+-type wifidisplayhalservice_qti, domain;
+-type wifidisplayhalservice_qti_exec, exec_type, vendor_file_type, file_type;
+-net_domain(wifidisplayhalservice_qti)
+-
+-hal_server_domain_bypass(wifidisplayhalservice_qti,wifidisplayhalservice)
+-
+-#Allow for transition from init domain to wifidisplayhalservice
+-init_daemon_domain(wifidisplayhalservice_qti)
+-
+-#Allow wifidisplayhalservice to use Vendor Binder IPC
+-vndbinder_use(wifidisplayhalservice)
+-
+-# Allow hwbinder call from hal client to server
+-binder_call(wifidisplayhalservice_client, wifidisplayhalservice_server)
+-binder_call(wifidisplayhalservice_server, wifidisplayhalservice_client)
+-
+-# Add hwservice related rules
+-add_hwservice(wifidisplayhalservice_server, wifidisplayhalservice_hwservice)
+-
+-#Direct streaming native service
+-add_service(wifidisplayhalservice, wfdnativemm_service)
+-
+-#Allow access to firmware files for HDCP session
+-r_dir_file(wifidisplayhalservice, firmware_file)
+-
+-#Allow access to tee/ion device and tcp socket for HDCP sessions
+-allow wifidisplayhalservice tee_device:chr_file rw_file_perms;
+-allow wifidisplayhalservice ion_device:chr_file r_file_perms;
+diff --git a/private/file.te b/private/file.te
+index 5383d47..edecd4a 100644
+--- a/private/file.te
++++ b/private/file.te
+@@ -31,5 +31,5 @@ type seempdw_socket, file_type, mlstrustedobject, coredomain_socket;
+ type dpmd_socket, file_type, coredomain_socket;
+ type dpmd_data_file, file_type, data_file_type, core_data_file_type;
+ type dpmwrapper_socket, file_type, coredomain_socket, mlstrustedobject;
+-type qvrd_data_file, file_type, data_file_type, core_data_file_type;
+-type qvrd_socket, file_type, mlstrustedobject, coredomain_socket;
++#type qvrd_data_file, file_type, data_file_type, core_data_file_type;
++#type qvrd_socket, file_type, mlstrustedobject, coredomain_socket;
+diff --git a/private/file_contexts b/private/file_contexts
+index 948d7c7..531616f 100644
+--- a/private/file_contexts
++++ b/private/file_contexts
+@@ -36,7 +36,7 @@
+ /dev/socket/dpmd                                u:object_r:dpmd_socket:s0
+ /dev/socket/dpmwrapper                          u:object_r:dpmwrapper_socket:s0
+ /dev/socket/tcm                                 u:object_r:dpmtcm_socket:s0
+-/dev/socket/qvrservice                          u:object_r:qvrd_socket:s0
++#/dev/socket/qvrservice                          u:object_r:qvrd_socket:s0
+ 
+ ####### system file ###############
+ /system/bin/seempd                              u:object_r:seempd_exec:s0
+@@ -44,9 +44,9 @@
+ /system/bin/dun-server                          u:object_r:dun-server_exec:s0
+ /system/etc/init\.qcom\.testscripts\.sh         u:object_r:qti-testscripts_exec:s0
+ /system/bin/smcinvoked                          u:object_r:smcinvoke_daemon_exec:s0
+-/system/bin/qvrservice                          u:object_r:qvrd_exec:s0
++#/system/bin/qvrservice                          u:object_r:qvrd_exec:s0
+ 
+ ####### data files ################
+ /data/misc/seemp(/.*)?                          u:object_r:seemp_data_file:s0
+ /data/dpm(/.*)?                                 u:object_r:dpmd_data_file:s0
+-/data/misc/qvr(/.*)?                            u:object_r:qvrd_data_file:s0
++#/data/misc/qvr(/.*)?                            u:object_r:qvrd_data_file:s0
+diff --git a/private/qti-testscripts.te b/private/qti-testscripts.te
+index bb65993..cf93100 100644
+--- a/private/qti-testscripts.te
++++ b/private/qti-testscripts.te
+@@ -80,13 +80,13 @@ userdebug_or_eng(`
+ # allow adbd qti-testscripts:process dyntransition;
+   #allow { domain -mediaextractor -mediacodec } qti-testscripts:unix_stream_socket connectto;
+   allow domain qti-testscripts:fd use;
+-  allow { domain -mediaextractor -mediacodec } qti-testscripts:unix_stream_socket { getattr getopt read write shutdown };
++  #allow { domain -mediaextractor -mediacodec } qti-testscripts:unix_stream_socket { getattr getopt read write shutdown };
+ #  binder_call({ domain -init -netd }, qti-testscripts)
+   allow domain qti-testscripts:fifo_file { write getattr };
+   allow domain qti-testscripts:process sigchld;
+   binder_use(qti-testscripts)
+-  allow platform_app qti-testscripts:unix_stream_socket { read write connectto};
+-  allow system_app qti-testscripts:unix_stream_socket { read write connectto};
++  #allow platform_app qti-testscripts:unix_stream_socket { read write connectto};
++  #allow system_app qti-testscripts:unix_stream_socket { read write connectto};
+   allow system_server qti-testscripts:binder { transfer call };
+   allow untrusted_app_25 qti-testscripts:binder  { transfer call };
+   allow priv_app qti-testscripts:binder { transfer call };
+diff --git a/private/qvrd.te b/private/qvrd.te
+deleted file mode 100644
+index 4bf46f8..0000000
+--- a/private/qvrd.te
++++ /dev/null
+@@ -1,88 +0,0 @@
+-# Copyright (c) 2017, The Linux Foundation. All rights reserved.
+-#
+-# Redistribution and use in source and binary forms, with or without
+-# modification, are permitted provided that the following conditions are
+-# met:
+-#     * Redistributions of source code must retain the above copyright
+-#       notice, this list of conditions and the following disclaimer.
+-#     * Redistributions in binary form must reproduce the above
+-#       copyright notice, this list of conditions and the following
+-#       disclaimer in the documentation and/or other materials provided
+-#       with the distribution.
+-#     * Neither the name of The Linux Foundation nor the names of its
+-#       contributors may be used to endorse or promote products derived
+-#       from this software without specific prior written permission.
+-#
+-# THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+-# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+-# ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+-# BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+-# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+-# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+-# BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+-# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+-# OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+-# IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+-
+-typeattribute qvrd coredomain;
+-typeattribute qvrd mlstrustedsubject;
+-type qvrd_exec, exec_type, file_type;
+-init_daemon_domain(qvrd)
+-
+-#
+-# General
+-#
+-
+-# Allow interracting with qvrd directory
+-allow qvrd qvrd_data_file:dir create_dir_perms;
+-allow qvrd qvrd_data_file:file create_file_perms;
+-
+-#Allow hardware binder use
+-hwbinder_use(qvrd)
+-get_prop(qvrd, hwservicemanager_prop)
+-
+-# Allow access to our socket
+-allow qvrd qvrd_socket:sock_file rw_file_perms;
+-
+-#
+-# Sensors
+-#
+-
+-# Allow access to adsprpcd
+-allow qvrd system_file:dir read;
+-
+-# Allow access to sensor1 API
+-allow qvrd self:socket create_socket_perms_no_ioctl;
+-
+-#
+-# Display
+-#
+-
+-# Allow access to /dev/graphics/fb0 for configuring vsync interrupts
+-allow qvrd graphics_device:dir r_dir_perms;
+-allow qvrd graphics_device:chr_file rw_file_perms;
+-
+-#
+-# Graphics
+-#
+-
+-#Allow hal graphics mapper permissions
+-hal_client_domain(qvrd, hal_graphics_composer);
+-
+-#Allow hal graphics allocator permissions
+-hal_client_domain(qvrd, hal_graphics_allocator);
+-
+-#
+-# Scheduler
+-#
+-
+-allow qvrd self:capability { sys_nice };
+-userdebug_or_eng(`
+-  allow qvrd su:process setsched;
+-')
+-allow qvrd appdomain:process setsched;
+-
+-# whitelisting ioctlcmd c302
+-allowxperm qvrd self:socket ioctl msm_sock_ipc_ioctls_system;
+-allow qvrd self:socket ioctl;
+diff --git a/private/untrusted_app_25.te b/private/untrusted_app_25.te
+index f2aacf1..f18d654 100644
+--- a/private/untrusted_app_25.te
++++ b/private/untrusted_app_25.te
+@@ -29,4 +29,4 @@ unix_socket_connect(untrusted_app_25,dpmtcm, dpmd);
+ allow untrusted_app_25 dpmtcm_socket:sock_file w_file_perms;
+ allow untrusted_app_25 dpmwrapper_socket:sock_file w_file_perms;
+ allow untrusted_app_25 dpmd:unix_stream_socket connectto;
+-unix_socket_connect(untrusted_app_25, qvrd, qvrd);
++#unix_socket_connect(untrusted_app_25, qvrd, qvrd);
+diff --git a/private/wfdservice.te b/private/wfdservice.te
+deleted file mode 100644
+index 026b8c3..0000000
+--- a/private/wfdservice.te
++++ /dev/null
+@@ -1,128 +0,0 @@
+-# Copyright (c) 2017, The Linux Foundation. All rights reserved.
+-#
+-# Redistribution and use in source and binary forms, with or without
+-# modification, are permitted provided that the following conditions are
+-# met:
+-#     * Redistributions of source code must retain the above copyright
+-#       notice, this list of conditions and the following disclaimer.
+-#     * Redistributions in binary form must reproduce the above
+-#       copyright notice, this list of conditions and the following
+-#       disclaimer in the documentation and/or other materials provided
+-#       with the distribution.
+-#     * Neither the name of The Linux Foundation nor the names of its
+-#       contributors may be used to endorse or promote products derived
+-#       from this software without specific prior written permission.
+-#
+-# THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+-# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+-# ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+-# BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+-# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+-# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+-# BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+-# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+-# OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+-# IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+-
+-typeattribute wfdservice coredomain;
+-
+-#Allow for transition from init domain to wfdservice
+-init_daemon_domain(wfdservice)
+-
+-#Inherit base socket permissions from netd domain
+-net_domain(wfdservice)
+-
+-#Allow wfdservice to use Binder IPC
+-binder_use(wfdservice)
+-
+-#Allow for interaction with Display HAL
+-binder_call(wfdservice, surfaceflinger)
+-binder_call(surfaceflinger, wfdservice)
+-
+-#Allow apps to interact with wfdservice
+-binder_call(wfdservice, platform_app)
+-binder_call(platform_app, wfdservice)
+-binder_call(wfdservice, system_app)
+-binder_call(system_app, wfdservice)
+-
+-#Allow access to Audio Flinger APIs
+-binder_call(wfdservice, audioserver)
+-
+-#Allow access to Permission Controller in System Server
+-binder_call(wfdservice, system_server)
+-
+-# Mark wfdservice as a Binder service domain
+-binder_service(wfdservice)
+-
+-#Allow wfdservice to be registered with service manager
+-allow wfdservice wfdservice_service:service_manager add;
+-
+-#Allow access to PCM sound card
+-allow wfdservice audio_device:chr_file rw_file_perms;
+-allow wfdservice audio_device:dir r_dir_perms;
+-
+-#Allow access to /dev/graphics/fb* for screen capture
+-allow wfdservice graphics_device:chr_file rw_file_perms;
+-
+-#Allow access to encoder for YUV statistics
+-allow wfdservice gpu_device:chr_file rw_file_perms;
+-
+-#Allow communication with init over property server
+-unix_socket_connect(wfdservice, property, init);
+-
+-#Allow access to /dev/video/* devices for encoding/decoding
+-allow wfdservice video_device:chr_file rw_file_perms;
+-allow wfdservice video_device:dir r_dir_perms;
+-
+-#Allow access to tee device for HDCP sessions
+-allow wfdservice tee_device:chr_file rw_file_perms;
+-
+-#Allow access to uhid driver for HID event injection
+-allow wfdservice uhid_device:chr_file rw_file_perms;
+-
+-#Allow PROT_EXEC for 3rd party library loaded by wfdservice
+-allow wfdservice self:process execmem;
+-
+-userdebug_or_eng(`
+-#Allow access to read mmosal_logmask file in /data partition
+-  allow wfdservice system_data_file:file r_file_perms;
+-#Allow access to dump encoder/decoder dumps in /data/misc/media
+-  allow wfdservice media_data_file:dir w_dir_perms;
+-  allow wfdservice media_data_file:file create_file_perms;
+-')
+-
+-#Allow access to /data/media for dumping
+-allow wfdservice media_rw_data_file:dir create_dir_perms;
+-allow wfdservice media_rw_data_file:file create_file_perms;
+-
+-allow wfdservice self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
+-
+-# Allow access to input_device for touch input detection
+-allow wfdservice input_device:dir r_dir_perms;
+-allow wfdservice input_device:chr_file r_file_perms;
+-
+-# Allow access to mediaserver, surfaceflinger and permissionmanager
+-# for interaction of wfdservice
+-allow wfdservice {audioserver_service permission_service surfaceflinger_service wfdservice_service}: service_manager find;
+-
+-#Allow setting of net_admin capability so that libnl API's can be used
+-allow wfdservice self:capability net_admin;
+-
+-#allow binder call to mediacodec from wfdservice
+-binder_call(wfdservice, mediacodec);
+-
+-#Allow wfdservice to query interface name of network (p2p etc.)
+-allow wfdservice self:netlink_socket create_socket_perms_no_ioctl;
+-
+-#Allow ion device access
+-allow wfdservice ion_device:chr_file r_file_perms;
+-
+-#Allow udp socket ioctl
+-allow wfdservice self:udp_socket ioctl;
+-
+-# ioctlcmd=8bff
+-allowxperm wfdservice self:udp_socket ioctl priv_sock_ioctls;
+-
+-#Allow access to proc/net/arp
+-allow wfdservice proc_net:file r_file_perms;
+diff --git a/test/vendor-qti-testscripts.te b/test/vendor-qti-testscripts.te
+index f702dc3..99c3215 100644
+--- a/test/vendor-qti-testscripts.te
++++ b/test/vendor-qti-testscripts.te
+@@ -76,7 +76,7 @@ userdebug_or_eng(`
+  # allow adbd vendor-qti-testscripts:process dyntransition;
+  # allow { domain -mediaextractor -mediacodec } vendor-qti-testscripts:unix_stream_socket connectto;
+   allow domain vendor-qti-testscripts:fd use;
+-  allow { domain -mediaextractor -mediacodec } vendor-qti-testscripts:unix_stream_socket { getattr getopt read write shutdown };
++  #allow { domain -mediaextractor -mediacodec } vendor-qti-testscripts:unix_stream_socket { getattr getopt read write shutdown };
+   #binder_call({ domain -init -netd }, vendor-qti-testscripts)
+   allow domain vendor-qti-testscripts:fifo_file { write getattr };
+   allow domain vendor-qti-testscripts:process sigchld;
+-- 
+1.9.1
+

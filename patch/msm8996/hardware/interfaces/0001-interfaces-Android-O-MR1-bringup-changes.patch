@@ -1,0 +1,43 @@
+From bd45550d3d3a5bcb31ec4804e8996e9a6ebd8f2e Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Tue, 10 Oct 2017 12:32:30 -0700
+Subject: [PATCH] interfaces: Android O-MR1 bringup changes
+
+Modify compatibility matrix
+Fix the vhal manager-lib-shared.
+
+Change-Id: I708a34de25b536214a80bafd51b9fae0f0e22f7e
+---
+ automotive/vehicle/2.0/default/Android.bp | 2 ++
+ compatibility_matrix.legacy.xml           | 2 +-
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/automotive/vehicle/2.0/default/Android.bp b/automotive/vehicle/2.0/default/Android.bp
+index 1690163..fb6ec2b 100644
+--- a/automotive/vehicle/2.0/default/Android.bp
++++ b/automotive/vehicle/2.0/default/Android.bp
+@@ -56,6 +56,8 @@ cc_library_shared {
+     vendor: true,
+     static_libs: ["android.hardware.automotive.vehicle@2.0-manager-lib"],
+     export_static_lib_headers: ["android.hardware.automotive.vehicle@2.0-manager-lib"],
++    defaults: ["vhal_v2_0_defaults"],
++    whole_static_libs: ["android.hardware.automotive.vehicle@2.0-manager-lib"],
+ }
+ 
+ // Vehicle default VehicleHAL implementation
+diff --git a/compatibility_matrix.legacy.xml b/compatibility_matrix.legacy.xml
+index 5655fb9..5c81f26 100644
+--- a/compatibility_matrix.legacy.xml
++++ b/compatibility_matrix.legacy.xml
+@@ -115,7 +115,7 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
+-    <hal format="hidl" optional="true">
++    <hal format="hidl" optional="false">
+         <name>android.hardware.gatekeeper</name>
+         <version>1.0</version>
+         <interface>
+-- 
+1.9.1
+
