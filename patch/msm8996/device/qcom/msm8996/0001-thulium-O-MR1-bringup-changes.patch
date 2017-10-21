@@ -1,4 +1,4 @@
-From 0a2b8ca5b059d01736a3d22f2e00ccf747211037 Mon Sep 17 00:00:00 2001
+From 4dde2e5110b2fc5280493185807d2cf7c9c13737 Mon Sep 17 00:00:00 2001
 From: Vijaykumar Badiger <vbadig@codeaurora.org>
 Date: Thu, 12 Oct 2017 17:34:37 -0700
 Subject: [PATCH] thulium: O-MR1 bringup changes
@@ -8,8 +8,8 @@ Disable A/B parttion and removed the bootjars.
 Change-Id: I33518fd93b34bec93937dd3f82001f42f781edfd
 ---
  fstab_AB_variant.qti |  4 +---
- msm8996.mk           | 16 ++++++++--------
- 2 files changed, 9 insertions(+), 11 deletions(-)
+ msm8996.mk           | 15 ++++++++-------
+ 2 files changed, 9 insertions(+), 10 deletions(-)
 
 diff --git a/fstab_AB_variant.qti b/fstab_AB_variant.qti
 index b4871fc..2acf77d 100644
@@ -28,7 +28,7 @@ index b4871fc..2acf77d 100644
  /dev/block/bootdevice/by-name/dsp       /dsp              ext4    ro,nosuid,nodev,barrier=1                           wait,slotselect
  /dev/block/bootdevice/by-name/modem     /firmware         vfat    ro,shortname=lower,uid=1000,gid=1000,dmask=227,fmask=337,context=u:object_r:firmware_file:s0  wait,slotselect
 diff --git a/msm8996.mk b/msm8996.mk
-index adf8b10..5344768 100644
+index adf8b10..8c2f46b 100644
 --- a/msm8996.mk
 +++ b/msm8996.mk
 @@ -15,7 +15,7 @@ ENABLE_VENDOR_IMAGE := true
@@ -74,14 +74,6 @@ index adf8b10..5344768 100644
  
  DEVICE_MANIFEST_FILE := device/qcom/msm8996/manifest.xml
  DEVICE_MATRIX_FILE   := device/qcom/common/compatibility_matrix.xml
-@@ -255,7 +256,6 @@ PRODUCT_PACKAGES += android.hardware.health@1.0-impl \
-                    libhealthd.msm
- 
- PRODUCT_PACKAGES += android.hardware.automotive.vehicle@2.0-hal-service
--PRODUCT_PACKAGES += android.hardware.automotive.vehicle@2.0-manager-lib-shared
- PRODUCT_FULL_TREBLE_OVERRIDE := true
- 
- PRODUCT_VENDOR_MOVE_ENABLED := true
 -- 
 1.9.1
 
