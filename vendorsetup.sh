@@ -56,20 +56,26 @@ __abandon_branch()
   local branch=$1
   local FORCE="$2"
 
-  if [[ -n "$(git branch --list autogen_ephemeral_branch)" ]]; then
-    if [[ "$FORCE" != "force" && $(whoami) != "lnxbuild" ]]; then
-      if [[ -n $(git status --porcelain) ]]; then
-         echo
-         echo "ERROR: Uncommitted changes found in $branch/"
-         echo "       You may force overwriting these changes"
-         echo "       with |source build/envsetup.sh force|"
-         echo
-         return 1
-      fi
-    fi
-    git reset --hard HEAD
-    git clean -dfx
-    ${REPO} abandon autogen_ephemeral_branch .
+
+  if [[ -d .git ]]; then
+
+     if [[ -n "$(git branch --list autogen_ephemeral_branch)" ]]; then
+       if [[ "$FORCE" != "force" && $(whoami) != "lnxbuild" ]]; then
+         if [[ -n $(git status --porcelain) ]]; then
+            echo
+            echo "ERROR: Uncommitted changes found in $branch/"
+            echo "       You may force overwriting these changes"
+            echo "       with |source build/envsetup.sh force|"
+            echo
+            return 1
+         fi
+       fi
+       git reset --hard HEAD
+       git clean -dfx
+       ${REPO} abandon autogen_ephemeral_branch .
+     fi
+  else
+     echo "NOTICE: Project $branch is not git managed, patches will not be automatically reverted"
   fi
 }
 
@@ -156,12 +162,7 @@ __patch_tree()
                __abandon_branch $1 "$FORCE"
                ${REPO} start autogen_ephemeral_branch .
             else
-               read -p "Project $1 is not managed by git. Modify anyway?  [y/N] "
-               if [[ ${REPLY} != "y" ]]; then
-                  echo "No."
-                  popd > /dev/null
-                  return 1
-               fi
+               echo "Notice: Project $1 is not managed by git."
             fi
          }
          am() {
@@ -234,19 +235,21 @@ __patch_tree()
             (
                set -e
                if branch ${PRJ} ; then
-                  if [[ "$FORCE" != "yes" && $(whoami) != "lnxbuild" ]]; then
-                     if [[ -n $(git status --porcelain) ]]; then
-                        echo
-                        echo "ERROR: Uncommitted changes found in ${PRJ}/"
-                        echo "       You may force overwriting these changes"
-                        echo "       with |source build/envsetup.sh force|"
-                        echo
-                        exit 1
+                  if [[ -d .git ]]; then
+                     if [[ "$FORCE" != "yes" && $(whoami) != "lnxbuild" ]]; then
+                        if [[ -n $(git status --porcelain) ]]; then
+                           echo
+                           echo "ERROR: Uncommitted changes found in ${PRJ}/"
+                           echo "       You may force overwriting these changes"
+                           echo "       with |source build/envsetup.sh force|"
+                           echo
+                           exit 1
+                        fi
                      fi
+                     # Ensure the project is clean before applying patches to it
+                     git reset --hard HEAD
+                     git clean -dfx
                   fi
-                  # Ensure the project is clean before applying patches to it
-                  git reset --hard HEAD
-                  git clean -dfx
 
                   declare -a PATCHNAME
                   for P in ${PATCH_LIST[$I]} ; do
