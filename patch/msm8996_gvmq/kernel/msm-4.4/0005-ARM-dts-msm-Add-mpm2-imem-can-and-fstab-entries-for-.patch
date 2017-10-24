@@ -1,0 +1,98 @@
+From b6a3b5406fc9112623337a9cd48c20c145de5e24 Mon Sep 17 00:00:00 2001
+From: Zhiqiang Tu <ztu@codeaurora.org>
+Date: Thu, 22 Jun 2017 14:36:35 +0800
+Subject: [PATCH 5/9] ARM: dts: msm: Add mpm2 imem can and fstab entries for
+ virtual platform
+
+Add fstab entries for system and vendor partitions on virtual platform.
+Add can-controller entry for spi_9 on virtual platform and set the
+status to ok. Also add entries for mpm2-sleep-counter and msm-imem.
+
+Change-Id: Ib4a1a88e2642fb06603fad1d35c19b9db76cc2a5
+Signed-off-by: Ramachandran Venkataramani <ramavenk@codeaurora.org>
+Signed-off-by: Zhiqiang Tu <ztu@codeaurora.org>
+Signed-off-by: Arun KS <arunks@codeaurora.org>
+Signed-off-by: Binoy Jayan <bjayan@codeaurora.org>
+---
+ arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dts | 51 ++++++++++++++++++++++++
+ 1 file changed, 51 insertions(+)
+
+diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dts b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dts
+index e6d9f7b..00bd917 100644
+--- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dts
++++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dts
+@@ -37,6 +37,31 @@
+ 		cpu_on = <0xc4000003>;
+ 	};
+ 
++        firmware: firmware {
++                android {
++                        compatible = "android,firmware";
++                        fstab {
++                                compatible = "android,fstab";
++                                 system {
++                                        compatible = "android,system";
++                                        dev= "/dev/block/platform/vdevs/1c0b0000.virtio_blk/vda";
++                                        type = "ext4";
++                                        mnt_flags = "ro,barrier=1,discard";
++                                        fsmgr_flags = "wait";
++                                        status = "ok";
++                                };
++                                vendor {
++                                        compatible = "android,vendor";
++                                        dev="/dev/block/platform/vdevs/1c0f0000.virtio_blk/vdc";
++                                        type = "ext4";
++                                        mnt_flags = "ro,barrier=1,discard";
++                                        fsmgr_flags = "wait";
++                                        status = "ok";
++                                 };
++                        };
++                };
++        };
++
+ 	reserved-memory {
+ 		#address-cells = <2>;
+ 		#size-cells = <2>;
+@@ -91,6 +116,25 @@
+ 	ranges = <0 0 0 0xffffffff>;
+ 	compatible = "simple-bus";
+ 
++	qcom,mpm2-sleep-counter@4a3000 {
++		compatible = "qcom,mpm2-sleep-counter";
++		reg = <0x004a3000 0x1000>;
++		clock-frequency = <32768>;
++	};
++
++	qcom,msm-imem@66bf000 {
++		compatible = "qcom,msm-imem";
++		reg = <0x66bf000 0x1000>; /* Address and size of IMEM */
++		ranges = <0x0 0x66bf000 0x1000>;
++		#address-cells = <1>;
++		#size-cells = <1>;
++
++		boot_stats@6b0 {
++			compatible = "qcom,msm-imem-boot_stats";
++			reg = <0x6b0 32>;
++		};
++	};
++
+ 	sound-adp-agave {
+ 		compatible = "qcom,apq8096-asoc-snd-adp-agave";
+ 		qcom,model = "apq8096-adp-agave-snd-card";
+@@ -1063,6 +1107,13 @@
+ 		clock-names = "iface_clk", "core_clk";
+ 		clocks = <&clock_gcc clk_gcc_blsp2_ahb_clk>,
+ 			 <&clock_gcc clk_gcc_blsp2_qup3_spi_apps_clk>;
++		status = "ok";
++		can-controller@0 {
++			compatible = "renesas,rh850";
++			interrupts = <0 890 0>;
++			reg = <0>;
++			spi-max-frequency = <5000000>;
++		};
+ 	};
+ 
+ 	i2c_6: i2c@757a000 { /* BLSP1 QUP6 */
+-- 
+1.9.1
+

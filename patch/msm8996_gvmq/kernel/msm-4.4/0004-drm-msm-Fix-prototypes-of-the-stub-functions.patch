@@ -1,0 +1,41 @@
+From 74f4886e45a9de1d2d821f28d1ea0ef25b09d871 Mon Sep 17 00:00:00 2001
+From: Binoy Jayan <bjayan@codeaurora.org>
+Date: Wed, 26 Jul 2017 10:20:44 +0530
+Subject: [PATCH 4/9] drm/msm: Fix prototypes of the stub functions
+
+Fix prototypes of the stub version of these functions
+when QCOM_BUS_SCALING is not enabled
+ sde_power_data_bus_parse
+ sde_power_data_bus_unregister
+
+Change-Id: I19c64f93711db5a3e2975903c754b9ac40a429ae
+Signed-off-by: Binoy Jayan <bjayan@codeaurora.org>
+Signed-off-by: Arun KS <arunks@codeaurora.org>
+Signed-off-by: Binoy Jayan <bjayan@codeaurora.org>
+---
+ drivers/gpu/drm/msm/sde_power_handle.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/sde_power_handle.c b/drivers/gpu/drm/msm/sde_power_handle.c
+index ab65283..f21c9a8 100644
+--- a/drivers/gpu/drm/msm/sde_power_handle.c
++++ b/drivers/gpu/drm/msm/sde_power_handle.c
+@@ -550,12 +550,13 @@ static int sde_power_reg_bus_update(u32 reg_bus_hdl, u32 usecase_ndx)
+ }
+ #else
+ static int sde_power_data_bus_parse(struct platform_device *pdev,
+-	struct sde_power_handle *phandle)
++	struct sde_power_data_bus_handle *pdbus)
+ {
+ 	return 0;
+ }
+ 
+-static void sde_power_data_bus_unregister(u32 reg_bus_hdl)
++static void sde_power_data_bus_unregister(
++		struct sde_power_data_bus_handle *pdbus)
+ {
+ }
+ 
+-- 
+1.9.1
+
