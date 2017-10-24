@@ -1,0 +1,62 @@
+From bc18d6e5d3e90b8ee8ec807c4ad9b91831dfb036 Mon Sep 17 00:00:00 2001
+From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
+Date: Mon, 30 Oct 2017 20:26:21 +0530
+Subject: [PATCH 2/2] 8996-GVMQ: sw_sync, BT app removal, lcd density
+
+Change-Id: I88695758891d039262339e5e2f1bf7b2beb32efd
+---
+ base.mk                             | 3 +--
+ rootdir/etc/init.qcom.early_boot.sh | 2 +-
+ rootdir/etc/ueventd.qcom.rc         | 2 ++
+ 3 files changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/base.mk b/base.mk
+index cfecc5e..246829d 100644
+--- a/base.mk
++++ b/base.mk
+@@ -459,6 +459,7 @@ LIBMEMTRACK += memtrack.msm8610
+ LIBMEMTRACK += memtrack.apq8084
+ LIBMEMTRACK += memtrack.mpq8092
+ LIBMEMTRACK += memtrack.msm8996
++LIBMEMTRACK += memtrack.msm8996_gvmq
+ LIBMEMTRACK += memtrack.msm8952
+ LIBMEMTRACK += memtrack.msm8937
+ LIBMEMTRACK += memtrack.msm8953
+@@ -765,8 +766,6 @@ PRODUCT_PACKAGES := \
+     AccountAndSyncSettings \
+     DeskClock \
+     AlarmProvider \
+-    Bluetooth \
+-    BluetoothExt \
+     Calculator \
+     Calendar \
+     Camera \
+diff --git a/rootdir/etc/init.qcom.early_boot.sh b/rootdir/etc/init.qcom.early_boot.sh
+index 5b387c8..471495c 100644
+--- a/rootdir/etc/init.qcom.early_boot.sh
++++ b/rootdir/etc/init.qcom.early_boot.sh
+@@ -28,7 +28,7 @@
+ #
+ 
+ export PATH=/vendor/bin
+-
++setprop ro.sf.lcd_density 160
+ # Set platform variables
+ if [ -f /sys/devices/soc0/hw_platform ]; then
+     soc_hwplatform=`cat /sys/devices/soc0/hw_platform` 2> /dev/null
+diff --git a/rootdir/etc/ueventd.qcom.rc b/rootdir/etc/ueventd.qcom.rc
+index 1299786..b1f384b 100644
+--- a/rootdir/etc/ueventd.qcom.rc
++++ b/rootdir/etc/ueventd.qcom.rc
+@@ -30,6 +30,8 @@
+ 
+ /dev/genlock              0666   system     system
+ /dev/wlan                 0660   wifi       wifi
++/dev/sw_sync              0666   system     system
++/dev/hab                  0666   system     system
+ /dev/kgsl                 0666   system     system
+ /dev/kgsl-3d0             0666   system     system
+ /dev/kgsl-2d0             0666   root       root
+-- 
+1.9.1
+
