@@ -1,4 +1,4 @@
-From 12197ffe0b4f3283fd6d59c2bd88d136d325bbf0 Mon Sep 17 00:00:00 2001
+From f07c01b42e29746b9583c37bbe7ef267b0b8204b Mon Sep 17 00:00:00 2001
 From: Vijaykumar Badiger <vbadig@codeaurora.org>
 Date: Fri, 18 Aug 2017 10:35:04 -0700
 Subject: [PATCH] display: Android O-MR1 compilation changes
@@ -6,10 +6,13 @@ Subject: [PATCH] display: Android O-MR1 compilation changes
 Remove the hidl-base shared library as its
 now part of hidl-transport.
 
+C++11 related compilation error.
+
 Change-Id: Id3baf6e80e103bb368e425e63dbe3a83b04f5bde
 ---
  libdisplayconfig/Android.mk | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
+ sdm/libs/hwc2/Android.mk    | 6 +++---
+ 2 files changed, 4 insertions(+), 4 deletions(-)
 
 diff --git a/libdisplayconfig/Android.mk b/libdisplayconfig/Android.mk
 index 5e71391..f6f1d3e 100644
@@ -23,6 +26,23 @@ index 5e71391..f6f1d3e 100644
 +                                 vendor.display.config@1.0
  
  include $(BUILD_SHARED_LIBRARY)
+diff --git a/sdm/libs/hwc2/Android.mk b/sdm/libs/hwc2/Android.mk
+index bc19198..2bc923c 100644
+--- a/sdm/libs/hwc2/Android.mk
++++ b/sdm/libs/hwc2/Android.mk
+@@ -11,9 +11,9 @@ LOCAL_MODULE_TAGS             := optional
+ LOCAL_C_INCLUDES              := $(common_includes)
+ LOCAL_HEADER_LIBRARIES        := display_headers
+ 
+-LOCAL_CFLAGS                  := -Wno-missing-field-initializers -Wno-unused-parameter \
+-                                 -std=c++11 -fcolor-diagnostics\
+-                                 -DLOG_TAG=\"SDM\" $(common_flags) \
++LOCAL_CFLAGS                  := $(common_flags) -Wno-missing-field-initializers -Wno-unused-parameter -Wno-user-defined-warnings \
++                                 -fcolor-diagnostics\
++                                 -DLOG_TAG=\"SDM\" \
+                                  -I $(display_top)/sdm/libs/hwc
+ LOCAL_CLANG                   := true
+ 
 -- 
 1.9.1
 
