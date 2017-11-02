@@ -1,0 +1,229 @@
+From 1561fc8d1aeb316ba6f80fb10927b5a3f46846d2 Mon Sep 17 00:00:00 2001
+From: Kui Gao <kuig@codeaurora.org>
+Date: Tue, 18 Jul 2017 18:10:27 +0800
+Subject: [PATCH] [DRM front-end] display DRM front-end
+
+Add a display DRM front-end software for the new architecture
+
+Signed-off-by: Camus Wong <camusw@codeaurora.org>
+
+Change-Id: I9531d1477e0be53457959846da2894cee34fcb7a
+---
+ Android.mk           |  6 ++++
+ include/drm/fe_drm.h | 48 ++++++++++++++++++++++++++++++
+ xf86drm.c            | 82 +++++++++++++++++++++++++++++++++++++++++++++++++---
+ 3 files changed, 132 insertions(+), 4 deletions(-)
+ create mode 100644 include/drm/fe_drm.h
+
+diff --git a/Android.mk b/Android.mk
+index 42d254c..f8a0afb 100644
+--- a/Android.mk
++++ b/Android.mk
+@@ -37,6 +37,12 @@ common_CFLAGS := \
+ 	-Wno-tautological-compare \
+ 	-Wno-unused-parameter
+ 
++ifeq ($(ENABLE_HYP),true)
++common_CFLAGS += \
++	-DDRM_FE \
++	-DLIBDIR='"/vendor/lib64"'
++endif
++
+ # Static library for the device (recovery)
+ include $(CLEAR_VARS)
+ 
+diff --git a/include/drm/fe_drm.h b/include/drm/fe_drm.h
+new file mode 100644
+index 0000000..52c47fa
+--- /dev/null
++++ b/include/drm/fe_drm.h
+@@ -0,0 +1,48 @@
++/*
++* Copyright (c) 2017, The Linux Foundation. All rights reserved.
++* 
++* Redistribution and use in source and binary forms, with or without
++* modification, are permitted provided that the following conditions are
++* met:
++* 	* Redistributions of source code must retain the above copyright
++* 	  notice, this list of conditions and the following disclaimer.
++* 	* Redistributions in binary form must reproduce the above
++* 	  copyright notice, this list of conditions and the following
++* 	  disclaimer in the documentation and/or other materials provided
++* 	  with the distribution.
++* 	* Neither the name of The Linux Foundation nor the names of its
++* 	  contributors may be used to endorse or promote products derived
++* 	  from this software without specific prior written permission.
++* 
++* THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
++* WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
++* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
++* ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
++* BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
++* CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
++* SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
++* BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
++* WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
++* OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
++* IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++*/
++
++#ifndef _LIBDRM_API_FE_H_
++#define _LIBDRM_API_FE_H_
++
++#if defined(__cplusplus) || defined(c_plusplus)
++extern "C" {
++#endif
++
++struct drm_interface_fe {
++	int (*drmioctl_fe)(int fd, unsigned long request, void *arg);
++	int (*drmclose_fe)(int fd);
++	int (*drmopen_fe)(int minor, int type);
++};
++
++#if defined(__cplusplus) || defined(c_plusplus)
++}
++#endif
++
++#endif
++
+diff --git a/xf86drm.c b/xf86drm.c
+index 7e28b4f..0b71e31 100644
+--- a/xf86drm.c
++++ b/xf86drm.c
+@@ -66,6 +66,10 @@
+ 
+ #include "xf86drm.h"
+ #include "libdrm_macros.h"
++#if DRM_FE
++#include "fe_drm.h"
++#include "dlfcn.h"
++#endif
+ 
+ #include "util_math.h"
+ 
+@@ -159,17 +163,69 @@ void drmFree(void *pt)
+ {
+     free(pt);
+ }
++#ifdef DRM_FE
++void * load_drm_fe_module(const char *name, const char *entrypoint)
++{
++	char path[1024];
++	void *module, *interface;
++
++	if (name == NULL)
++		return NULL;
++
++	snprintf(path, sizeof path, "%s/%s", LIBDIR, name);
++
++	module = dlopen(path, RTLD_NOW);
++	if (!module) {
++		printf("Failed to load module: %s\n", dlerror());
++		return NULL;
++	}
++
++	interface = dlsym(module, entrypoint);
++	if (!interface) {
++		printf("Failed to lookup interface: %s\n", dlerror());
++		dlclose(module);
++		return NULL;
++	}
++
++	return interface;
++}
++
++struct drm_interface_fe *drm_interface_fe = NULL;
+ 
++void *get_drm_fe(void)
++{
++	if (!drm_interface_fe) {
++		drm_interface_fe =
++			load_drm_fe_module(
++				"lib_drm_fe.so",
++				"drm_interface_fe");
++		if (!drm_interface_fe)
++			printf("GK - load drm_fe failed!\n");
++	}
++
++	return drm_interface_fe;
++}
++#endif
+ /**
+  * Call ioctl, restarting if it is interupted
+  */
+ int
+ drmIoctl(int fd, unsigned long request, void *arg)
+ {
+-    int	ret;
+-
++    int ret;
++#if DRM_FE
++    struct drm_interface_fe *drm_intf_fe;
++    drm_intf_fe = get_drm_fe();
++    if (!drm_intf_fe) {
++        return -EINVAL;
++    }
++#endif
+     do {
++#if DRM_FE
++	ret = drm_intf_fe->drmioctl_fe(fd, request, arg);
++#else
+ 	ret = ioctl(fd, request, arg);
++#endif
+     } while (ret == -1 && (errno == EINTR || errno == EAGAIN));
+     return ret;
+ }
+@@ -319,6 +375,14 @@ static int drmOpenDevice(dev_t dev, int minor, int type)
+     gid_t           group   = DRM_DEV_GID;
+ #endif
+ 
++#if DRM_FE
++	struct drm_interface_fe *drm_intf_fe = get_drm_fe();
++	if (!drm_intf_fe)
++		return -EINVAL;
++	if((fd = drm_intf_fe->drmopen_fe(minor, type)) >= 0)
++		return fd;
++#endif
++
+     switch (type) {
+     case DRM_NODE_PRIMARY:
+ 	    dev_name = DRM_DEV_NAME;
+@@ -1220,7 +1284,9 @@ int drmClose(int fd)
+ {
+     unsigned long key    = drmGetKeyFromFd(fd);
+     drmHashEntry  *entry = drmGetEntry(fd);
+-
++#if DRM_FE
++    struct drm_interface_fe *drm_intf_fe;
++#endif
+     drmHashDestroy(entry->tagTable);
+     entry->fd       = 0;
+     entry->f        = NULL;
+@@ -1228,7 +1294,11 @@ int drmClose(int fd)
+ 
+     drmHashDelete(drmHashTable, key);
+     drmFree(entry);
+-
++#if DRM_FE
++    drm_intf_fe = get_drm_fe();
++    if (drm_intf_fe)
++        drm_intf_fe->drmclose_fe(fd);
++#endif
+     return close(fd);
+ }
+ 
+@@ -2099,7 +2169,11 @@ int drmWaitVBlank(int fd, drmVBlankPtr vbl)
+     timeout.tv_sec++;
+ 
+     do {
++#if DRM_FE
++       ret = drmIoctl(fd, DRM_IOCTL_WAIT_VBLANK, vbl);
++#else
+        ret = ioctl(fd, DRM_IOCTL_WAIT_VBLANK, vbl);
++#endif
+        vbl->request.type &= ~DRM_VBLANK_RELATIVE;
+        if (ret && errno == EINTR) {
+ 	       clock_gettime(CLOCK_MONOTONIC, &cur);
+-- 
+1.9.1
+
