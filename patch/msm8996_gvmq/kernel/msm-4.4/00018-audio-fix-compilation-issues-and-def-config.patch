@@ -1,0 +1,76 @@
+From 3c9c20d220e141cecc4fa8cb23e0d2dfad82a8ca Mon Sep 17 00:00:00 2001
+From: Rahul Sharma <sharah@codeaurora.org>
+Date: Fri, 3 Nov 2017 17:09:05 +0530
+Subject: [PATCH] audio: fix compilation issues and def config        changes.
+
+Change-Id: Idda54db560b3e4ace620df147f0ef32727b57d94
+---
+ arch/arm64/configs/msm-auto-gvm-perf_defconfig | 1 +
+ arch/arm64/configs/msm-auto-gvm_defconfig      | 9 +++++++++
+ drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c    | 4 ++--
+ 3 files changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/configs/msm-auto-gvm-perf_defconfig b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
+index 2da334c..6f6686c 100644
+--- a/arch/arm64/configs/msm-auto-gvm-perf_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
+@@ -267,3 +267,4 @@ CONFIG_CRYPTO_XCBC=y
+ CONFIG_CRYPTO_MD4=y
+ CONFIG_CRYPTO_ARC4=y
+ CONFIG_CRYPTO_TWOFISH=y
++CONFIG_SND_SOC_MSM8996_VM=y
+diff --git a/arch/arm64/configs/msm-auto-gvm_defconfig b/arch/arm64/configs/msm-auto-gvm_defconfig
+index a803a9b..e9c112d 100644
+--- a/arch/arm64/configs/msm-auto-gvm_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm_defconfig
+@@ -223,9 +223,17 @@ CONFIG_MEDIA_CONTROLLER=y
+ CONFIG_VIDEO_V4L2_SUBDEV_API=y
+ CONFIG_V4L_PLATFORM_DRIVERS=y
+ CONFIG_FB=y
++CONFIG_SOUNGWIRE=y
+ CONFIG_SOUND=y
+ CONFIG_SND=y
+ CONFIG_SND_SOC=y
++CONFIG_SND_SOC_MSM8996_VM=y
++CONFIG_SND_SOC_QDSP6V2_VM=y
++CONFIG_MSM_QDSP6_APRV2_VM=y
++CONFIG_SND_SOC_MSM_STUB=y
++CONFIG_SND_SOS_MSM_HOSTLESS_PCM=y
++CONFIG_MSM_QDSP6V2_CODECS=y
++CONFIG_QTI_PP=y
+ CONFIG_HIDRAW=y
+ CONFIG_UHID=y
+ CONFIG_HID_APPLE=y
+@@ -240,6 +248,7 @@ CONFIG_ASHMEM=y
+ CONFIG_ANDROID_LOW_MEMORY_KILLER=y
+ CONFIG_SYNC=y
+ CONFIG_SW_SYNC=y
++CONFIG_SW_SYNC_USER=y
+ CONFIG_ION=y
+ CONFIG_ION_DUMMY=y
+ CONFIG_MSM_EXT_DISPLAY=y
+diff --git a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
+index a3aa882..36553d8 100644
+--- a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
++++ b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
+@@ -138,7 +138,7 @@ static int msm_audio_ion_smmu_map(struct ion_client *client,
+ 	mutex_unlock(&(msm_audio_ion_data.smmu_map_mutex));
+ 
+ 	if (cmd_rsp_size != sizeof(cmd_rsp)) {
+-		pr_err("%s: invalid size for cmd rsp %lu, expected %lu\n",
++		pr_err("%s: invalid size for cmd rsp %u, expected %lu\n",
+ 			__func__, cmd_rsp_size, sizeof(cmd_rsp));
+ 		rc = -EIO;
+ 		goto err;
+@@ -219,7 +219,7 @@ static int msm_audio_ion_smmu_unmap(struct ion_client *client,
+ 			}
+ 
+ 			if (cmd_rsp_size != sizeof(cmd_rsp)) {
+-				pr_err("%s: invalid size for cmd rsp %lu\n",
++				pr_err("%s: invalid size for cmd rsp %u\n",
+ 					__func__, cmd_rsp_size);
+ 				rc = -EIO;
+ 				goto err;
+-- 
+1.9.1
+
