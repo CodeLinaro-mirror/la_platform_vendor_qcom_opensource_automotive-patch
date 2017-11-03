@@ -1,0 +1,36 @@
+From 787f35549a29e44c3fdf8bd85d00825930647dfc Mon Sep 17 00:00:00 2001
+From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
+Date: Fri, 3 Nov 2017 17:58:08 +0530
+Subject: [PATCH] 8996-GVMQ: dev_sync for zygote,Bluetooth Midi disable
+
+Change-Id: I80714306a5f9c48958d8b840196a3116583a0d7d
+---
+ core/jni/fd_utils.cpp                          | 1 +
+ media/packages/BluetoothMidiService/Android.mk | 2 +-
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/core/jni/fd_utils.cpp b/core/jni/fd_utils.cpp
+index 956b724..d6a38be 100644
+--- a/core/jni/fd_utils.cpp
++++ b/core/jni/fd_utils.cpp
+@@ -42,6 +42,7 @@ static const char* kPathWhitelist[] = {
+   "/dev/urandom",
+   "/dev/ion",
+   "/dev/dri/renderD129", // Fixes b/31172436
++  "/dev/sw_sync", //Fixes 1972030/12
+ };
+ 
+ static const char kFdPath[] = "/proc/self/fd";
+diff --git a/media/packages/BluetoothMidiService/Android.mk b/media/packages/BluetoothMidiService/Android.mk
+index 0565925..9648368 100644
+--- a/media/packages/BluetoothMidiService/Android.mk
++++ b/media/packages/BluetoothMidiService/Android.mk
+@@ -9,4 +9,4 @@ LOCAL_SRC_FILES += \
+ LOCAL_PACKAGE_NAME := BluetoothMidiService
+ LOCAL_CERTIFICATE := platform
+ 
+-include $(BUILD_PACKAGE)
++#include $(BUILD_PACKAGE)
+-- 
+1.9.1
+
