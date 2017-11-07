@@ -1,0 +1,103 @@
+From 00e0fc864234e09538a3e619b8a34693dbc18dc0 Mon Sep 17 00:00:00 2001
+From: Camus Wong <camusw@codeaurora.org>
+Date: Tue, 7 Nov 2017 00:45:47 -0500
+Subject: [PATCH] [DRM front-end] display DRM front-end
+
+Use orignal handle FD as buffer identifier to improve DRM front-end cache performance
+
+Signed-off-by: Camus Wong <camusw@codeaurora.org>
+
+Change-Id: I4c1da954ca7a79522dad09815641eed9a2fccf51
+---
+ libdrmutils/Android.mk              |  4 ++++
+ libdrmutils/drm_master.cpp          |  3 +++
+ sdm/libs/core/Android.mk            |  4 ++++
+ sdm/libs/core/display_base.cpp      |  1 +
+ sdm/libs/core/drm/hw_device_drm.cpp | 10 ++++++++++
+ 5 files changed, 22 insertions(+)
+
+diff --git a/libdrmutils/Android.mk b/libdrmutils/Android.mk
+index ebcfc8a..0e40f3e 100644
+--- a/libdrmutils/Android.mk
++++ b/libdrmutils/Android.mk
+@@ -14,4 +14,8 @@ LOCAL_SRC_FILES               := drm_master.cpp drm_res_mgr.cpp drm_lib_loader.c
+ LOCAL_COPY_HEADERS_TO         := qcom/display
+ LOCAL_COPY_HEADERS            := drm_master.h drm_res_mgr.h drm_lib_loader.h drm_logger.h drm_interface.h
+ 
++ifeq ($(ENABLE_HYP), true)
++LOCAL_CFLAGS                  += -DDRM_FE
++endif
++
+ include $(BUILD_SHARED_LIBRARY)
+diff --git a/libdrmutils/drm_master.cpp b/libdrmutils/drm_master.cpp
+index 09e0729..0cb1536 100644
+--- a/libdrmutils/drm_master.cpp
++++ b/libdrmutils/drm_master.cpp
+@@ -112,6 +112,9 @@ int DRMMaster::CreateFbId(const DRMBuffer &drm_buffer, uint32_t *fb_id) {
+   copy(begin(drm_buffer.offset), end(drm_buffer.offset), begin(cmd2.offsets));
+   fill(begin(cmd2.modifier), begin(cmd2.modifier) + drm_buffer.num_planes,
+        drm_buffer.drm_format_modifier);
++#ifdef DRM_FE
++  cmd2.fb_id = *fb_id;
++#endif
+ 
+   if ((ret = drmIoctl(dev_fd_, DRM_IOCTL_MODE_ADDFB2, &cmd2))) {
+     DRM_LOGE("DRM_IOCTL_MODE_ADDFB2 failed with error %d", ret);
+diff --git a/sdm/libs/core/Android.mk b/sdm/libs/core/Android.mk
+index 1d55d96..59f0a8f 100644
+--- a/sdm/libs/core/Android.mk
++++ b/sdm/libs/core/Android.mk
+@@ -22,6 +22,10 @@ ifeq ($(TARGET_USES_DRM_PP),true)
+     LOCAL_CFLAGS              += -DPP_DRM_ENABLE
+ endif
+ 
++ifeq ($(ENABLE_HYP), true)
++LOCAL_CFLAGS                  += -DDRM_FE
++endif
++
+ LOCAL_ADDITIONAL_DEPENDENCIES := $(common_deps) $(kernel_deps)
+ LOCAL_SRC_FILES               := core_interface.cpp \
+                                  core_impl.cpp \
+diff --git a/sdm/libs/core/display_base.cpp b/sdm/libs/core/display_base.cpp
+index 373c275..71bbad7 100644
+--- a/sdm/libs/core/display_base.cpp
++++ b/sdm/libs/core/display_base.cpp
+@@ -1277,6 +1277,7 @@ void DisplayBase::CommitLayerParams(LayerStack *layer_stack) {
+     hw_layer.input_buffer.planes[0].stride = sdm_layer->input_buffer.planes[0].stride;
+     hw_layer.input_buffer.size = sdm_layer->input_buffer.size;
+     hw_layer.input_buffer.acquire_fence_fd = sdm_layer->input_buffer.acquire_fence_fd;
++    hw_layer.input_buffer.buffer_id = sdm_layer->input_buffer.buffer_id;
+   }
+ 
+   return;
+diff --git a/sdm/libs/core/drm/hw_device_drm.cpp b/sdm/libs/core/drm/hw_device_drm.cpp
+index f1e83bf..8594ac2 100644
+--- a/sdm/libs/core/drm/hw_device_drm.cpp
++++ b/sdm/libs/core/drm/hw_device_drm.cpp
+@@ -60,6 +60,10 @@
+ #include "hw_info_interface.h"
+ #include "hw_color_manager_drm.h"
+ 
++#ifdef DRM_FE
++#include "gralloc_priv.h"
++#endif
++
+ #define __CLASS__ "HWDeviceDRM"
+ 
+ #ifndef DRM_FORMAT_MOD_QCOM_COMPRESSED
+@@ -247,6 +251,12 @@ void HWDeviceDRM::Registry::RegisterCurrent(HWLayers *hw_layers) {
+       buffer_allocator_->GetBufferLayout(buf_info, layout.stride, layout.offset,
+                                          &layout.num_planes);
+       uint32_t fb_id = 0;
++#ifdef DRM_FE
++      const private_handle_t *pvt_handle =
++        reinterpret_cast<const private_handle_t *>(input_buffer->buffer_id);
++      if(pvt_handle)
++        fb_id = (uint32_t)pvt_handle->base;
++#endif
+       int ret = master->CreateFbId(layout, &fb_id);
+       if (ret < 0) {
+         DLOGE("CreateFbId failed. width %d, height %d, format: %s, stride %u, error %d",
+-- 
+1.9.1
+
