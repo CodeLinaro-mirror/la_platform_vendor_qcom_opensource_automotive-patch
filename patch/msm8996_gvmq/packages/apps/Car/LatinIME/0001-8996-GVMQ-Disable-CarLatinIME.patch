@@ -1,0 +1,24 @@
+From 810a1fcc92e0cdd21876c9347e5024433127dc13 Mon Sep 17 00:00:00 2001
+From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
+Date: Mon, 30 Oct 2017 20:31:57 +0530
+Subject: [PATCH] 8996-GVMQ: Disable CarLatinIME
+
+Change-Id: I0c11b66ea9c29e0f19226445ea1db7c72c1529e3
+---
+ Android.mk | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Android.mk b/Android.mk
+index 2fb03c1..da608ea 100644
+--- a/Android.mk
++++ b/Android.mk
+@@ -43,4 +43,4 @@ LOCAL_DEX_PREOPT := false
+ 
+ include packages/services/Car/car-support-lib/car-support.mk
+ 
+-include $(BUILD_PACKAGE)
+\ No newline at end of file
++#include $(BUILD_PACKAGE)
+-- 
+1.9.1
+
