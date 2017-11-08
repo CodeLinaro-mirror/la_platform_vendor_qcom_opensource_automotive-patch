@@ -1,19 +1,20 @@
-commit 43491479802f460ecfb08eebf48f4a154a7ddcb7
-Author: Anthony Mah <amah@codeaurora.org>
-Date:   Mon Nov 6 18:55:40 2017 -0800
+From 9d956004cb149b67edd4e8a5e29fc9c049258ead Mon Sep 17 00:00:00 2001
+From: Hans Chang <hansc@codeaurora.org>
+Date: Tue, 7 Nov 2017 17:20:55 -0800
+Subject: [PATCH] ARM: dts: msm: Increase pmem size
 
-    ARM: dts: msm: Increase pmem size
-    
-    Augment pmem size for msm8996  from 512 to 768
-    
-    Change-Id: Ib0a784b455bf836745bf76b3159b13d89d5c07b8
-    Signed-off-by: Anthony Mah <amah@codeaurora.org>
+Augment pmem size for msm8996  from 512 to 768
+
+Change-Id: I841b5823deca362da056be7ffbbc296b48ed2ea4
+---
+ arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dts b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dts
-index e6d9f7b..8fe227c 100644
+index dd6c25df2987..cb540c1f4b0a 100644
 --- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dts
 +++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dts
-@@ -43,7 +43,7 @@
+@@ -68,7 +68,7 @@
  		ranges;
  
  		pmem_shared: pmem_shared_region {
@@ -22,3 +23,6 @@ index e6d9f7b..8fe227c 100644
  			label = "pmem_shared_mem";
  		};
  		ion_system: ion_system_region {
+-- 
+2.11.0
+
