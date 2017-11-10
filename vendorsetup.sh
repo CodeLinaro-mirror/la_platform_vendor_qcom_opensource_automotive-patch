@@ -167,8 +167,7 @@ __patch_tree()
          }
          am() {
             if [[ -d .git ]]; then
-               #git am $1
-               patch -p1 < $1
+               git am $1
             else
                patch -p1 < $1
             fi
