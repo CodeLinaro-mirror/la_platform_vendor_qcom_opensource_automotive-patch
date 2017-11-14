@@ -58,7 +58,8 @@ __abandon_branch()
 
 
   if [[ -d .git ]]; then
-
+     echo -ne "\033[2K"
+     echo -n $(git remote -v | grep fetch | cut -f 2 | cut -d " " -f 1) $'\r'
      if [[ -n "$(git branch --list autogen_ephemeral_branch)" ]]; then
        if [[ "$FORCE" != "force" && $(whoami) != "lnxbuild" ]]; then
          if [[ -n $(git status --porcelain) ]]; then
@@ -86,9 +87,12 @@ __abandon_tree()
    rm -f out/lastpatch.md5sum
    if [[ -d .repo ]]; then
      if [[ -f out/lastpatch.projects ]]; then
+       echo 'Using project list from previous patch run'
        local projects=$(cat out/lastpatch.projects)
      else
+       echo 'Calling | repo forall | This may take a while if repo sync has not been run recently...'
        local projects=$(repo forall -c pwd)
+       echo 'Done.'
      fi
 
      for p in $projects; do
@@ -105,16 +109,6 @@ __patch_tree()
       export GIT_COMMITTER_EMAIL=nobody
 
       cd $(gettop)
-
-      if [[ $(pwd) =~ .*\-L.* ]]; then
-        echo
-        echo "ERROR: Build root contains '-L': $(pwd)"
-        echo "       Some versions of gecko are known to fail to build when"
-        echo "       this character sequence is present.  Please relocate the"
-        echo "       source tree to continue."
-        echo
-        exit 1
-      fi
 
       local TREE_ID=""
       if [[ -z "$AUTO_TREE_ID" ]]; then
@@ -140,12 +134,26 @@ __patch_tree()
          LASTMD5SUM=$(cat out/lastpatch.md5sum)
          MD5SUM=$(__tree_md5sum ${AUTO_PATCH_DIRS})
       fi
+      if [[ -f out/lastpatch.treeid ]]; then
+         LASTTREEID=$(cat out/lastpatch.treeid)
+      fi
       FORCE=
       if [[ $1 == "force" ]]; then
         FORCE=force
+        echo 'Force patching enabled'
       fi
 
-      if [[ "$LASTMD5SUM" != "$MD5SUM" || "force" == "$FORCE" ]]; then
+      if [[ "force" == "$FORCE" ]]; then
+          echo 'Force option enabled - Applying patches...'
+      elif [[ "$LASTMD5SUM" != "$MD5SUM" ]]; then
+          echo 'Changes in the patch tree(s) detected - Applying patches...'
+      elif [[ "$LASTTREEID" != "$TREE_ID" ]]; then
+          echo 'Tree IDs have changed - Applying patches...'
+      else
+          echo 'Environment already fully patched.'
+      fi
+
+      if [[ "$LASTMD5SUM" != "$MD5SUM" || "force" == "$FORCE" ||  "$LASTTREEID" != "$TREE_ID" ]]; then
 
          branch() {
             [[ -d $1 ]] || return 1
@@ -220,10 +228,25 @@ __patch_tree()
             done
          done
 
+
          # Only abandon if there are any patches that need to be applied.
          if [[ ${#PRJ_LIST[@]} -gt 0 ]] ; then
+           echo "Patch list created. Projects to be patched:"
+           for (( I=0 ; I<${#PRJ_LIST[@]} ; I++ )) ; do
+              echo "    " ${PRJ_LIST[$I]}
+           done
            __abandon_tree "$FORCE"
            rm -f out/lastpatch.projects
+         elif [[ "$LASTTREEID" != "$TREE_ID" ]]; then
+           # Also need to abandon old projects if TREE_ID has changed to prevent stale changes
+           __abandon_tree "$FORCE"
+           rm -f out/lastpatch.projects
+         fi
+
+         if [[ ${#PRJ_LIST[@]} -eq 0 ]] ; then
+            echo "No patches found for tree ID '$TREE_ID'"
+            mkdir -p out
+            echo "" > out/lastpatch.projects
          fi
 
          # Run through each project and apply patches
@@ -231,12 +254,13 @@ __patch_tree()
          for (( I=0 ; I<${#PRJ_LIST[@]} ; I++ )) ; do
             local PRJ=${PRJ_LIST[$I]}
             local FAILED_PRJ=${PRJ}
+            echo -n 'Patching '$PRJ $'\r'
             set +e
             (
                set -e
                if branch ${PRJ} ; then
                   if [[ -d .git ]]; then
-                     if [[ "$FORCE" != "yes" && $(whoami) != "lnxbuild" ]]; then
+                     if [[ "$FORCE" != "force" && $(whoami) != "lnxbuild" ]]; then
                         if [[ -n $(git status --porcelain) ]]; then
                            echo
                            echo "ERROR: Uncommitted changes found in ${PRJ}/"
@@ -285,10 +309,12 @@ __patch_tree()
                exit ${ERR}
             fi
             set -e
+            echo -n 'Patching '$PRJ' Done'
          done
 
          mkdir -p out
          echo $(__tree_md5sum ${AUTO_PATCH_DIRS}) > out/lastpatch.md5sum
+         echo $TREE_ID > out/lastpatch.treeid
       fi
    )
    ERR=$?
