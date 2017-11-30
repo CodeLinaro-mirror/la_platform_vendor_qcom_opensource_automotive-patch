@@ -1,0 +1,55 @@
+From abb8e044a3ccc8217d3f1899efe090f0eacab4ea Mon Sep 17 00:00:00 2001
+From: Camus Wong <camusw@codeaurora.org>
+Date: Thu, 16 Nov 2017 11:08:49 -0500
+Subject: [PATCH 4/5] [Multiple Display] Multiple display support in SDM
+
+Add possible_crtcs check in SDM pipe allocation
+
+Signed-off-by: Camus Wong <camusw@codeaurora.org>
+
+Change-Id: I8fa3a702b5a1c1dd6abff671d2ea4257f3d4ccd9
+---
+ libdrmutils/drm_interface.h         | 1 +
+ sdm/include/private/hw_info_types.h | 1 +
+ sdm/libs/core/drm/hw_info_drm.cpp   | 1 +
+ 3 files changed, 3 insertions(+)
+
+diff --git a/libdrmutils/drm_interface.h b/libdrmutils/drm_interface.h
+index fa3742e..7dd59cb 100644
+--- a/libdrmutils/drm_interface.h
++++ b/libdrmutils/drm_interface.h
+@@ -302,6 +302,7 @@ struct DRMPlaneTypeInfo {
+   uint32_t max_downscale;
+   uint32_t max_horizontal_deci;
+   uint32_t max_vertical_deci;
++  uint32_t hw_block_mask;
+ };
+ 
+ // All DRM Planes as map<Plane_id , plane_type_info> listed from highest to lowest priority
+diff --git a/sdm/include/private/hw_info_types.h b/sdm/include/private/hw_info_types.h
+index cefa457..fd7b8b2 100644
+--- a/sdm/include/private/hw_info_types.h
++++ b/sdm/include/private/hw_info_types.h
+@@ -122,6 +122,7 @@ struct HWPipeCaps {
+   uint32_t id = 0;
+   uint32_t master_pipe_id = 0;
+   uint32_t max_rects = 1;
++  uint32_t hw_block_mask = 1;
+ };
+ 
+ struct HWRotatorInfo {
+diff --git a/sdm/libs/core/drm/hw_info_drm.cpp b/sdm/libs/core/drm/hw_info_drm.cpp
+index 895a2ea..72cc44f 100644
+--- a/sdm/libs/core/drm/hw_info_drm.cpp
++++ b/sdm/libs/core/drm/hw_info_drm.cpp
+@@ -307,6 +307,7 @@ void HWInfoDRM::GetHWPlanesInfo(HWResourceInfo *hw_resource) {
+     }
+     pipe_caps.id = pipe_obj.first;
+     pipe_caps.master_pipe_id = pipe_obj.second.master_plane_id;
++    pipe_caps.hw_block_mask = pipe_obj.second.hw_block_mask;
+     DLOGI("Adding %s Pipe : Id %d", name.c_str(), pipe_obj.first);
+     hw_resource->hw_pipes.push_back(std::move(pipe_caps));
+   }
+-- 
+1.9.1
+

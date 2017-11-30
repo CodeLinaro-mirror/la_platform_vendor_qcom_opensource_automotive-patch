@@ -1,0 +1,47 @@
+From 58cbb05a281e1ead5945fa1ee5ce6273dc633881 Mon Sep 17 00:00:00 2001
+From: Camus Wong <camusw@codeaurora.org>
+Date: Thu, 23 Nov 2017 11:56:18 -0500
+Subject: [PATCH 3/5] [DRM front-end] display DRM front-end
+
+Change output fence to follow HWC2 design
+
+Signed-off-by: Camus Wong <camusw@codeaurora.org>
+
+Change-Id: Ic87e349ecf1348e32370900873fcf8c4c8ac158d
+---
+ sdm/libs/core/drm/hw_hdmi_drm.cpp | 4 +++-
+ sdm/libs/hwc2/hwc_layers.cpp      | 3 ++-
+ 2 files changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/sdm/libs/core/drm/hw_hdmi_drm.cpp b/sdm/libs/core/drm/hw_hdmi_drm.cpp
+index 0d7f57f..2a7c395 100644
+--- a/sdm/libs/core/drm/hw_hdmi_drm.cpp
++++ b/sdm/libs/core/drm/hw_hdmi_drm.cpp
+@@ -226,7 +226,9 @@ DisplayError HWHDMIDRM::SetDisplayAttributes(uint32_t index) {
+ 
+   drm_atomic_intf_->Perform(DRMOps::CRTC_SET_MODE, token_.crtc_id, &connector_info_.modes[index]);
+   drm_atomic_intf_->Perform(DRMOps::CRTC_SET_ACTIVE, token_.crtc_id, 1);
+-  drm_atomic_intf_->Perform(DRMOps::CRTC_SET_OUTPUT_FENCE_OFFSET, token_.crtc_id, 1);
++
++  //This should be removed with push(-1) removed from HWCLayer::HWCLayer() 
++  //drm_atomic_intf_->Perform(DRMOps::CRTC_SET_OUTPUT_FENCE_OFFSET, token_.crtc_id, 1);
+ 
+   if (drm_atomic_intf_->Commit(true /* synchronous */)) {
+     DLOGE("Setting up CRTC %d, Connector %d for %s failed", token_.crtc_id, token_.conn_id,
+diff --git a/sdm/libs/hwc2/hwc_layers.cpp b/sdm/libs/hwc2/hwc_layers.cpp
+index 593a914..37c31ab 100644
+--- a/sdm/libs/hwc2/hwc_layers.cpp
++++ b/sdm/libs/hwc2/hwc_layers.cpp
+@@ -74,7 +74,8 @@ HWCLayer::HWCLayer(hwc2_display_t display_id, HWCBufferAllocator *buf_allocator)
+   layer_ = new Layer();
+   // Fences are deferred, so the first time this layer is presented, return -1
+   // TODO(user): Verify that fences are properly obtained on suspend/resume
+-  release_fences_.push(-1);
++  // this should be removed with CRTC_SET_OUTPUT_FENCE_OFFSET=0 set in HWDeviceDRM::Init()
++  //release_fences_.push(-1);
+ }
+ 
+ HWCLayer::~HWCLayer() {
+-- 
+1.9.1
+
