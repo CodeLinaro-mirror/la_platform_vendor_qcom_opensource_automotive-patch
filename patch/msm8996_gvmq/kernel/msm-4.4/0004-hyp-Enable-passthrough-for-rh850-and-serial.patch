@@ -1,7 +1,7 @@
-From 715f0a508a8e4f672f0ee700a4de04725d641d44 Mon Sep 17 00:00:00 2001
-From: Binoy Jayan <bjayan@codeaurora.org>
+From 7d24f6ae4c67c7e3eb8e979eb547591bfa10202c Mon Sep 17 00:00:00 2001
+From: Firoz Khan <firozk@codeaurora.org>
 Date: Thu, 17 Aug 2017 17:34:29 +0530
-Subject: [PATCH 6/9] hyp: Enable passthrough for rh850 and serial
+Subject: [PATCH 4/5] hyp: Enable passthrough for rh850 and serial
 
 Prepone initialization of clock_dummy driver by replacing arch_initcall
 with core_initcall.
@@ -16,24 +16,26 @@ Enable DRM_MSM only when MSM_GVM_QUIN is disabled.
 Add Kernel Start and Kernel End KPI.
 Include errno.h in ipc_logging when IPC_LOGGING is not enabled.
 
-Change-Id: I87cef80bb60e6c4097d74522b9d02b945e497cb4
+Change-Id: I3fe3cf285003d01c5465b2b96f3411ed48f07302
 Signed-off-by: Arun KS <arunks@codeaurora.org>
 Signed-off-by: Binoy Jayan <bjayan@codeaurora.org>
+Signed-off-by: Firoz Khan <firozk@codeaurora.org>
 ---
- arch/arm64/kernel/head.S        |  5 +++++
- drivers/amba/bus.c              | 12 ++++++++++++
- drivers/clk/msm/clock-dummy.c   |  2 +-
- drivers/gpu/drm/msm/Kconfig     |  1 +
- drivers/net/can/spi/rh850.c     |  6 ++++++
- drivers/soc/qcom/boot_marker.c  | 12 +-----------
- drivers/spi/spi_qsd.h           |  5 +++++
- drivers/tty/serial/amba-pl011.c |  4 ++++
- include/linux/ipc_logging.h     |  1 +
- init/main.c                     |  2 ++
- 10 files changed, 38 insertions(+), 12 deletions(-)
+ arch/arm64/kernel/head.S                    |  5 +++++
+ drivers/amba/bus.c                          | 12 ++++++++++++
+ drivers/clk/msm/clock-dummy.c               |  2 +-
+ drivers/gpu/drm/msm/Kconfig                 |  1 +
+ drivers/net/can/spi/rh850.c                 |  6 ++++++
+ drivers/soc/qcom/boot_marker.c              | 12 +-----------
+ drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c |  3 +--
+ drivers/spi/spi_qsd.h                       |  5 +++++
+ drivers/tty/serial/amba-pl011.c             |  4 ++++
+ include/linux/ipc_logging.h                 |  1 +
+ init/main.c                                 |  2 ++
+ 11 files changed, 39 insertions(+), 14 deletions(-)
 
 diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
-index 0a0cd04..0017298 100644
+index b8121a5..4e77926 100644
 --- a/arch/arm64/kernel/head.S
 +++ b/arch/arm64/kernel/head.S
 @@ -207,6 +207,11 @@ efi_header_end:
@@ -79,10 +81,10 @@ index f009936..b04cf69 100644
   * These are the device model conversion veneers; they convert the
   * device model structures to our more specific structures.
 diff --git a/drivers/clk/msm/clock-dummy.c b/drivers/clk/msm/clock-dummy.c
-index caa6a6a..975c5ae 100644
+index e874fcc..829a577 100644
 --- a/drivers/clk/msm/clock-dummy.c
 +++ b/drivers/clk/msm/clock-dummy.c
-@@ -117,4 +117,4 @@ int __init msm_dummy_clk_init(void)
+@@ -118,4 +118,4 @@ int __init msm_dummy_clk_init(void)
  {
  	return platform_driver_register(&msm_clock_dummy_driver);
  }
@@ -144,6 +146,27 @@ index b3a6c9f..249ba11 100644
  }
  
  void place_marker(const char *name)
+diff --git a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
+index a3aa882..afc4046 100644
+--- a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
++++ b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
+@@ -22,7 +22,6 @@
+ #include <linux/msm_audio_ion.h>
+ #include <linux/habmm.h>
+ #include "../../../staging/android/ion/ion_priv.h"
+-#include "../../../staging/android/ion/ion_hvenv_driver.h"
+ 
+ #define MSM_AUDIO_ION_PROBED (1 << 0)
+ 
+@@ -628,7 +627,7 @@ struct ion_client *msm_audio_ion_client_create(const char *name)
+ {
+ 	struct ion_client *pclient = NULL;
+ 
+-	pclient = hvenv_ion_client_create(name);
++	pclient = msm_ion_client_create(name);
+ 	return pclient;
+ }
+ 
 diff --git a/drivers/spi/spi_qsd.h b/drivers/spi/spi_qsd.h
 index 47d6996..0451b9b 100644
 --- a/drivers/spi/spi_qsd.h

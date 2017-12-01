@@ -1,0 +1,59 @@
+From d6972f3a5cd3bf2207db63c2a38b5a30dae57797 Mon Sep 17 00:00:00 2001
+From: Firoz Khan <firozk@codeaurora.org>
+Date: Wed, 29 Nov 2017 14:08:52 +0530
+Subject: [PATCH 3/5] ARM: dts: msm: Add mpm2 imem can and fstab entries for
+ virtual platform
+
+Add fstab entries for system and vendor partitions on virtual platform.
+Add can-controller entry for spi_9 on virtual platform and set the
+status to ok. Also add entries for mpm2-sleep-counter and msm-imem.
+
+Change-Id: Ie50da7644eacd0bb0fc03426f7adb75fe7abd037
+Signed-off-by: Ramachandran Venkataramani <ramavenk@codeaurora.org>
+Signed-off-by: Zhiqiang Tu <ztu@codeaurora.org>
+Signed-off-by: Arun KS <arunks@codeaurora.org>
+Signed-off-by: Binoy Jayan <bjayan@codeaurora.org>
+Signed-off-by: Firoz Khan <firozk@codeaurora.org>
+---
+ arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi | 25 +++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi
+index 08aa412..2293c6f 100644
+--- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi
++++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi
+@@ -33,6 +33,31 @@
+ 
+ 	soc: soc { };
+ 
++        firmware: firmware {
++	                android {
++			compatible = "android,firmware";
++                        fstab {
++                                compatible = "android,fstab";
++                                 system {
++                                        compatible = "android,system";
++                                        dev= "/dev/block/platform/vdevs/1c0b0000.virtio_blk/vda";
++                                        type = "ext4";
++                                        mnt_flags = "ro,barrier=1,discard";
++                                        fsmgr_flags = "wait";
++                                        status = "ok";
++                                };
++                                vendor {
++                                        compatible = "android,vendor";
++                                        dev="/dev/block/platform/vdevs/1c0f0000.virtio_blk/vdc";
++                                        type = "ext4";
++                                        mnt_flags = "ro,barrier=1,discard";
++                                        fsmgr_flags = "wait";
++                                        status = "ok";
++                                 };
++                        };
++                };
++        };
++
+ 	reserved_memory: reserved-memory {
+ 		#address-cells = <2>;
+ 		#size-cells = <2>;
+-- 
+1.9.1
+
