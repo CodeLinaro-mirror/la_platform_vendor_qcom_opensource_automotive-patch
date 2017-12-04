@@ -1,28 +1,20 @@
-From bc18d6e5d3e90b8ee8ec807c4ad9b91831dfb036 Mon Sep 17 00:00:00 2001
-From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
-Date: Mon, 30 Oct 2017 20:26:21 +0530
-Subject: [PATCH 2/2] 8996-GVMQ: sw_sync, BT app removal, lcd density
+From 5c30c6b023b1b038c253f7a3dcefd8f16ef2b536 Mon Sep 17 00:00:00 2001
+From: c_krikum <krikum@codeaurora.org>
+Date: Fri, 1 Dec 2017 17:36:46 +0530
+Subject: [PATCH] 8996:GVMQ - BT App disable & LCD density
 
-Change-Id: I88695758891d039262339e5e2f1bf7b2beb32efd
+Change-Id: Ia56231a261e679bd36f35d605e5a8d8dc3d9473f
 ---
- base.mk                             | 3 +--
+ base.mk                             | 8 ++++++--
  rootdir/etc/init.qcom.early_boot.sh | 2 +-
  rootdir/etc/ueventd.qcom.rc         | 2 ++
- 3 files changed, 4 insertions(+), 3 deletions(-)
+ 3 files changed, 9 insertions(+), 3 deletions(-)
 
 diff --git a/base.mk b/base.mk
-index cfecc5e..246829d 100644
+index f7aa60f..9377a2d 100644
 --- a/base.mk
 +++ b/base.mk
-@@ -459,6 +459,7 @@ LIBMEMTRACK += memtrack.msm8610
- LIBMEMTRACK += memtrack.apq8084
- LIBMEMTRACK += memtrack.mpq8092
- LIBMEMTRACK += memtrack.msm8996
-+LIBMEMTRACK += memtrack.msm8996_gvmq
- LIBMEMTRACK += memtrack.msm8952
- LIBMEMTRACK += memtrack.msm8937
- LIBMEMTRACK += memtrack.msm8953
-@@ -765,8 +766,6 @@ PRODUCT_PACKAGES := \
+@@ -759,8 +759,6 @@ PRODUCT_PACKAGES := \
      AccountAndSyncSettings \
      DeskClock \
      AlarmProvider \
@@ -31,8 +23,21 @@ index cfecc5e..246829d 100644
      Calculator \
      Calendar \
      Camera \
+@@ -795,6 +793,12 @@ PRODUCT_PACKAGES := \
+     a4wpservice \
+     wipowerservice
+ 
++ifeq ($(ENABLE_HYP),)
++PRODUCT_PACKAGES := \
++    Bluetooth \
++    BluetoothExt
++endif
++
+ PRODUCT_PACKAGES += $(ALSA_HARDWARE)
+ PRODUCT_PACKAGES += $(ALSA_UCM)
+ PRODUCT_PACKAGES += $(ANGLE)
 diff --git a/rootdir/etc/init.qcom.early_boot.sh b/rootdir/etc/init.qcom.early_boot.sh
-index 5b387c8..471495c 100644
+index 40c7da0..4c779b8 100644
 --- a/rootdir/etc/init.qcom.early_boot.sh
 +++ b/rootdir/etc/init.qcom.early_boot.sh
 @@ -28,7 +28,7 @@

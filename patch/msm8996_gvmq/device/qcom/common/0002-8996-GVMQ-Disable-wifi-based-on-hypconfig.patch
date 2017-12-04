@@ -1,18 +1,16 @@
-From 7d8177e20ee4628e72c75cbd4120fd559e36f5a1 Mon Sep 17 00:00:00 2001
-From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
-Date: Thu, 5 Oct 2017 22:11:49 +0530
-Subject: [PATCH 1/2] 8996-gvmq: Disable wifi based on hyp config
+From ef463da737f1122e9f0d0f319a59abbb97904557 Mon Sep 17 00:00:00 2001
+From: c_krikum <krikum@codeaurora.org>
+Date: Fri, 1 Dec 2017 17:41:40 +0530
+Subject: [PATCH] 8996:GVMQ - Disable wifi based on hypconfig
 
-Changes on AU85
-
-Change-Id: Id48c64e00c8eacfea925192a12c8d020af1e7541
+Change-Id: Idc1d286a1b8b6204857958e5cf5bd565f7dea4ec
 ---
  base.mk            | 15 +++++++++++++--
  rootdir/Android.mk |  2 ++
  2 files changed, 15 insertions(+), 2 deletions(-)
 
 diff --git a/base.mk b/base.mk
-index 1a3c85a..cfecc5e 100644
+index f7aa60f..f6b31dd 100644
 --- a/base.mk
 +++ b/base.mk
 @@ -271,7 +271,9 @@ INIT += init.qcom.sdio.sh
@@ -25,7 +23,7 @@ index 1a3c85a..cfecc5e 100644
  INIT += vold.fstab
  INIT += init.qcom.ril.path.sh
  INIT += init.qcom.usb.rc
-@@ -691,13 +693,14 @@ QRGND := qrngd
+@@ -692,13 +694,14 @@ QRGND := qrngd
  QRGND += qrngp
  QRGND += qrngtest
  
@@ -41,7 +39,7 @@ index 1a3c85a..cfecc5e 100644
  #ZLIB
  ZLIB := gzip
  ZLIB += minigzip
-@@ -721,8 +724,10 @@ RCS += rcs_service_aidl_static
+@@ -722,8 +725,10 @@ RCS += rcs_service_aidl_static
  RCS += rcs_service_api
  RCS += rcs_service_api.xml
  
@@ -52,7 +50,7 @@ index 1a3c85a..cfecc5e 100644
  
  #IMS Extension module for Android Telephony
  IMS_EXT := ims-ext-common
-@@ -735,10 +740,12 @@ CRDA += regulatory.bin
+@@ -736,10 +741,12 @@ CRDA += regulatory.bin
  CRDA += linville.key.pub.pem
  CRDA += init.crda.sh
  
@@ -65,7 +63,7 @@ index 1a3c85a..cfecc5e 100644
  
  #FSTMAN
  FSTMAN := fstman
-@@ -874,13 +881,17 @@ PRODUCT_PACKAGES += $(TSLIB_EXTERNAL)
+@@ -875,13 +882,17 @@ PRODUCT_PACKAGES += $(TSLIB_EXTERNAL)
  PRODUCT_PACKAGES += $(VR_HAL)
  PRODUCT_PACKAGES += $(QRGND)
  PRODUCT_PACKAGES += $(UPDATER)

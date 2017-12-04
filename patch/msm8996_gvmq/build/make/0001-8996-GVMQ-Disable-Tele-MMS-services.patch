@@ -1,25 +1,31 @@
-From b69489caec21143f5ab4bbb9fb6f076c521b0666 Mon Sep 17 00:00:00 2001
-From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
-Date: Wed, 25 Oct 2017 17:40:53 +0530
-Subject: [PATCH] 8996-GVMQ: Disable Tele, MMS services
+From 298deec952ee6cdfc26211a6cb364c2903725c52 Mon Sep 17 00:00:00 2001
+From: c_krikum <krikum@codeaurora.org>
+Date: Fri, 1 Dec 2017 16:49:50 +0530
+Subject: [PATCH] 8996:GVMQ: Disable Tele, MMS services.
 
-Change-Id: Ie31aadc6b6d84d468fdc845588533d9e7dd9c9b6
+Change-Id: I9a24c07d9e8dcbc68d6bc2e8570121fb671bfde0
 ---
- target/product/core.mk | 2 --
- 1 file changed, 2 deletions(-)
+ target/product/core.mk | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
 
 diff --git a/target/product/core.mk b/target/product/core.mk
-index 087e7a4..8207794 100644
+index 087e7a4..c8ac928 100644
 --- a/target/product/core.mk
 +++ b/target/product/core.mk
-@@ -57,10 +57,8 @@ PRODUCT_PACKAGES += \
+@@ -57,10 +57,14 @@ PRODUCT_PACKAGES += \
      SharedStorageBackup \
      StorageManager \
      Telecom \
 -    TeleService \
      VpnDialogs \
-     vr \
--    MmsService
+-    vr \
++    vr
++
++ifeq ($(ENABLE_HYP),)
++PRODUCT_PACKAGES += \
++    TeleService \
+     MmsService
++endif
  
  # The set of packages whose code can be loaded by the system server.
  PRODUCT_SYSTEM_SERVER_APPS += \
