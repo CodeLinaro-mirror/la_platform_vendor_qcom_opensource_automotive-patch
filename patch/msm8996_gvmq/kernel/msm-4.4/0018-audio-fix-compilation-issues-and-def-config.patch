@@ -1,33 +1,35 @@
-From a0fdc5ad02d777f9cc32db91231282363a9850fd Mon Sep 17 00:00:00 2001
+From 3751fca05e147fd89b7be57aa7b5309e577450c5 Mon Sep 17 00:00:00 2001
 From: Rahul Sharma <sharah@codeaurora.org>
 Date: Fri, 3 Nov 2017 17:09:05 +0530
 Subject: [PATCH] audio: fix compilation issues and def config changes.
 
 Change-Id: Idda54db560b3e4ace620df147f0ef32727b57d94
 ---
- arch/arm64/configs/msm-auto-gvm-perf_defconfig | 1 +
- arch/arm64/configs/msm-auto-gvm_defconfig      | 8 ++++++++
- drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c    | 2 +-
- 3 files changed, 10 insertions(+), 1 deletion(-)
+ arch/arm64/configs/msm-auto-gvm-perf_defconfig |  2 ++
+ arch/arm64/configs/msm-auto-gvm_defconfig      | 10 ++++++++++
+ drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c    |  2 +-
+ 3 files changed, 13 insertions(+), 1 deletion(-)
 
 diff --git a/arch/arm64/configs/msm-auto-gvm-perf_defconfig b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
-index 1c4e19d..5b52dc1 100644
+index 65b3cd8772d9..7173da3a0eb7 100644
 --- a/arch/arm64/configs/msm-auto-gvm-perf_defconfig
 +++ b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
-@@ -298,4 +298,5 @@ CONFIG_CRYPTO_XCBC=y
- CONFIG_CRYPTO_MD4=y
- CONFIG_CRYPTO_ARC4=y
+@@ -287,3 +287,5 @@ CONFIG_CRYPTO_ARC4=y
  CONFIG_CRYPTO_TWOFISH=y
+ CONFIG_CRC_ITU_T=y
+ CONFIG_CRC7=y
 +CONFIG_SND_SOC_MSM8996_VM=y
- CONFIG_QMI_ENCDEC=y
++CONFIG_QMI_ENCDEC=y
 diff --git a/arch/arm64/configs/msm-auto-gvm_defconfig b/arch/arm64/configs/msm-auto-gvm_defconfig
-index 05ade77..6bc1a8d 100644
+index f9c8123a6da5..3062cb90d973 100644
 --- a/arch/arm64/configs/msm-auto-gvm_defconfig
 +++ b/arch/arm64/configs/msm-auto-gvm_defconfig
-@@ -216,9 +216,17 @@ CONFIG_VIDEO_V4L2_SUBDEV_API=y
+@@ -225,9 +225,19 @@ CONFIG_MEDIA_CONTROLLER=y
+ CONFIG_VIDEO_V4L2_SUBDEV_API=y
  CONFIG_V4L_PLATFORM_DRIVERS=y
- CONFIG_DRM=y
- # CONFIG_DRM_MSM is not set
+ CONFIG_FB=y
++CONFIG_DRM=y
++# CONFIG_DRM_MSM is not set
 +CONFIG_SOUNGWIRE=y
  CONFIG_SOUND=y
  CONFIG_SND=y
@@ -43,10 +45,10 @@ index 05ade77..6bc1a8d 100644
  CONFIG_UHID=y
  CONFIG_HID_APPLE=y
 diff --git a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
-index a3aa882..fe6ddf2 100644
+index afc40461e8e8..96b35fce44b5 100644
 --- a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
 +++ b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
-@@ -138,7 +138,7 @@ static int msm_audio_ion_smmu_map(struct ion_client *client,
+@@ -137,7 +137,7 @@ static int msm_audio_ion_smmu_map(struct ion_client *client,
  	mutex_unlock(&(msm_audio_ion_data.smmu_map_mutex));
  
  	if (cmd_rsp_size != sizeof(cmd_rsp)) {
@@ -56,5 +58,5 @@ index a3aa882..fe6ddf2 100644
  		rc = -EIO;
  		goto err;
 -- 
-1.9.1
+2.11.0
 
