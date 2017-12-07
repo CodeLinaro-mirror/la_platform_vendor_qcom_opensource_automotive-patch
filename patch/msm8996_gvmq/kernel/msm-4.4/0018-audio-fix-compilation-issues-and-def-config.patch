@@ -1,4 +1,4 @@
-From 3751fca05e147fd89b7be57aa7b5309e577450c5 Mon Sep 17 00:00:00 2001
+From 78071dc8a803949f40503f2cd76aa69e9cbb6a0d Mon Sep 17 00:00:00 2001
 From: Rahul Sharma <sharah@codeaurora.org>
 Date: Fri, 3 Nov 2017 17:09:05 +0530
 Subject: [PATCH] audio: fix compilation issues and def config changes.
@@ -7,21 +7,21 @@ Change-Id: Idda54db560b3e4ace620df147f0ef32727b57d94
 ---
  arch/arm64/configs/msm-auto-gvm-perf_defconfig |  2 ++
  arch/arm64/configs/msm-auto-gvm_defconfig      | 10 ++++++++++
- drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c    |  2 +-
- 3 files changed, 13 insertions(+), 1 deletion(-)
+ drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c    |  4 ++--
+ 3 files changed, 14 insertions(+), 2 deletions(-)
 
 diff --git a/arch/arm64/configs/msm-auto-gvm-perf_defconfig b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
-index 65b3cd8772d9..7173da3a0eb7 100644
+index 65ce51e..8d47356 100644
 --- a/arch/arm64/configs/msm-auto-gvm-perf_defconfig
 +++ b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
-@@ -287,3 +287,5 @@ CONFIG_CRYPTO_ARC4=y
+@@ -288,3 +288,5 @@ CONFIG_CRYPTO_ARC4=y
  CONFIG_CRYPTO_TWOFISH=y
  CONFIG_CRC_ITU_T=y
  CONFIG_CRC7=y
 +CONFIG_SND_SOC_MSM8996_VM=y
 +CONFIG_QMI_ENCDEC=y
 diff --git a/arch/arm64/configs/msm-auto-gvm_defconfig b/arch/arm64/configs/msm-auto-gvm_defconfig
-index f9c8123a6da5..3062cb90d973 100644
+index 1aae0fb..710a0ed 100644
 --- a/arch/arm64/configs/msm-auto-gvm_defconfig
 +++ b/arch/arm64/configs/msm-auto-gvm_defconfig
 @@ -225,9 +225,19 @@ CONFIG_MEDIA_CONTROLLER=y
@@ -45,7 +45,7 @@ index f9c8123a6da5..3062cb90d973 100644
  CONFIG_UHID=y
  CONFIG_HID_APPLE=y
 diff --git a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
-index afc40461e8e8..96b35fce44b5 100644
+index afc4046..7ef16ad 100644
 --- a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
 +++ b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
 @@ -137,7 +137,7 @@ static int msm_audio_ion_smmu_map(struct ion_client *client,
@@ -53,10 +53,19 @@ index afc40461e8e8..96b35fce44b5 100644
  
  	if (cmd_rsp_size != sizeof(cmd_rsp)) {
 -		pr_err("%s: invalid size for cmd rsp %lu, expected %lu\n",
-+		pr_err("%s: invalid size for cmd rsp %u, expected %lu\n",
++		pr_err("%s: invalid size for cmd rsp %u, expected %zu\n",
  			__func__, cmd_rsp_size, sizeof(cmd_rsp));
  		rc = -EIO;
  		goto err;
+@@ -218,7 +218,7 @@ static int msm_audio_ion_smmu_unmap(struct ion_client *client,
+ 			}
+ 
+ 			if (cmd_rsp_size != sizeof(cmd_rsp)) {
+-				pr_err("%s: invalid size for cmd rsp %lu\n",
++				pr_err("%s: invalid size for cmd rsp %u\n",
+ 					__func__, cmd_rsp_size);
+ 				rc = -EIO;
+ 				goto err;
 -- 
-2.11.0
+1.9.1
 
