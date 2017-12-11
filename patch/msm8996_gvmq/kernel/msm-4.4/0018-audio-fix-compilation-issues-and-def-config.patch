@@ -1,27 +1,28 @@
-From 78071dc8a803949f40503f2cd76aa69e9cbb6a0d Mon Sep 17 00:00:00 2001
+From 0a9e0d307cbfd3b9a70c5c39d9f8cdd4f8a2a138 Mon Sep 17 00:00:00 2001
 From: Rahul Sharma <sharah@codeaurora.org>
 Date: Fri, 3 Nov 2017 17:09:05 +0530
 Subject: [PATCH] audio: fix compilation issues and def config changes.
 
 Change-Id: Idda54db560b3e4ace620df147f0ef32727b57d94
 ---
- arch/arm64/configs/msm-auto-gvm-perf_defconfig |  2 ++
- arch/arm64/configs/msm-auto-gvm_defconfig      | 10 ++++++++++
+ arch/arm64/configs/msm-auto-gvm-perf_defconfig |  3 +++
+ arch/arm64/configs/msm-auto-gvm_defconfig      | 11 +++++++++++
  drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c    |  4 ++--
- 3 files changed, 14 insertions(+), 2 deletions(-)
+ 3 files changed, 16 insertions(+), 2 deletions(-)
 
 diff --git a/arch/arm64/configs/msm-auto-gvm-perf_defconfig b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
-index 65ce51e..8d47356 100644
+index 65b3cd8772d9..8dfc7ae9dcae 100644
 --- a/arch/arm64/configs/msm-auto-gvm-perf_defconfig
 +++ b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
-@@ -288,3 +288,5 @@ CONFIG_CRYPTO_ARC4=y
+@@ -287,3 +287,6 @@ CONFIG_CRYPTO_ARC4=y
  CONFIG_CRYPTO_TWOFISH=y
  CONFIG_CRC_ITU_T=y
  CONFIG_CRC7=y
 +CONFIG_SND_SOC_MSM8996_VM=y
 +CONFIG_QMI_ENCDEC=y
++CONFIG_MSM_HAB=y
 diff --git a/arch/arm64/configs/msm-auto-gvm_defconfig b/arch/arm64/configs/msm-auto-gvm_defconfig
-index 1aae0fb..710a0ed 100644
+index f9c8123a6da5..472ae374f5cc 100644
 --- a/arch/arm64/configs/msm-auto-gvm_defconfig
 +++ b/arch/arm64/configs/msm-auto-gvm_defconfig
 @@ -225,9 +225,19 @@ CONFIG_MEDIA_CONTROLLER=y
@@ -44,8 +45,13 @@ index 1aae0fb..710a0ed 100644
  CONFIG_HIDRAW=y
  CONFIG_UHID=y
  CONFIG_HID_APPLE=y
+@@ -312,3 +322,4 @@ CONFIG_CRYPTO_XCBC=y
+ CONFIG_CRYPTO_MD4=y
+ CONFIG_CRYPTO_ARC4=y
+ CONFIG_CRYPTO_TWOFISH=y
++CONFIG_MSM_HAB=y
 diff --git a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
-index afc4046..7ef16ad 100644
+index afc40461e8e8..7ef16ad5575b 100644
 --- a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
 +++ b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
 @@ -137,7 +137,7 @@ static int msm_audio_ion_smmu_map(struct ion_client *client,
@@ -67,5 +73,5 @@ index afc4046..7ef16ad 100644
  				rc = -EIO;
  				goto err;
 -- 
-1.9.1
+2.11.0
 
