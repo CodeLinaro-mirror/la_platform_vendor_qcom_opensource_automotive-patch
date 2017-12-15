@@ -1,7 +1,7 @@
-From 51bd4e33b4d28d87a070a615acade2e315698017 Mon Sep 17 00:00:00 2001
+From 60e3cbc25eea47b823303143d7ad439c09c0535b Mon Sep 17 00:00:00 2001
 From: Yong Ding <yongding@codeaurora.org>
 Date: Thu, 19 Oct 2017 20:34:44 +0800
-Subject: [PATCH 1/4] HAB: upgrade with mGVMs support and some improvements
+Subject: [PATCH] HAB: upgrade with mGVMs support and some improvements
 
 This is a big upgrade for HAB driver and has such below changes:
 - the new feature to support multiple Guest Virtual Machiness(mGVMs)
@@ -22,7 +22,7 @@ Change-Id: I9832949340fd709d6cb7a4b824b0550ae971c438
 Signed-off-by: Yong Ding <yongding@codeaurora.org>
 ---
  drivers/soc/qcom/hab/Makefile        |   3 +-
- drivers/soc/qcom/hab/hab.c           | 398 ++++++++++++++++++++++++++++++-----
+ drivers/soc/qcom/hab/hab.c           | 407 ++++++++++++++++++++++++++++++-----
  drivers/soc/qcom/hab/hab.h           | 156 +++++++++++---
  drivers/soc/qcom/hab/hab_log.h       |  28 +++
  drivers/soc/qcom/hab/hab_mem_linux.c |  65 ++++--
@@ -31,18 +31,18 @@ Signed-off-by: Yong Ding <yongding@codeaurora.org>
  drivers/soc/qcom/hab/hab_open.c      |   9 +-
  drivers/soc/qcom/hab/hab_parser.c    |  67 ++++++
  drivers/soc/qcom/hab/hab_pchan.c     |  11 +-
- drivers/soc/qcom/hab/hab_qvm.c       | 295 +++++++++++++++++++++-----
+ drivers/soc/qcom/hab/hab_qvm.c       | 295 ++++++++++++++++++++-----
  drivers/soc/qcom/hab/hab_qvm.h       |   7 +-
- drivers/soc/qcom/hab/hab_vchan.c     |  47 ++++-
+ drivers/soc/qcom/hab/hab_vchan.c     |  47 +++-
  drivers/soc/qcom/hab/khab.c          |   2 +-
  drivers/soc/qcom/hab/qvm_comm.c      |  21 ++
  include/uapi/linux/habmm.h           |  21 +-
- 16 files changed, 1076 insertions(+), 211 deletions(-)
+ 16 files changed, 1084 insertions(+), 212 deletions(-)
  create mode 100644 drivers/soc/qcom/hab/hab_log.h
  create mode 100644 drivers/soc/qcom/hab/hab_parser.c
 
 diff --git a/drivers/soc/qcom/hab/Makefile b/drivers/soc/qcom/hab/Makefile
-index 83fc54d..77825be 100644
+index 83fc54d42202..77825be16fc4 100644
 --- a/drivers/soc/qcom/hab/Makefile
 +++ b/drivers/soc/qcom/hab/Makefile
 @@ -9,6 +9,7 @@ msm_hab-objs = \
@@ -55,7 +55,7 @@ index 83fc54d..77825be 100644
  
  obj-$(CONFIG_MSM_HAB) += msm_hab.o
 diff --git a/drivers/soc/qcom/hab/hab.c b/drivers/soc/qcom/hab/hab.c
-index c6df36f..e65bded 100644
+index c6df36f5c0a2..235288a9e6ad 100644
 --- a/drivers/soc/qcom/hab/hab.c
 +++ b/drivers/soc/qcom/hab/hab.c
 @@ -12,6 +12,7 @@
@@ -628,7 +628,7 @@ index c6df36f..e65bded 100644
  				cmd, _IOC_SIZE(cmd));
  			return -EFAULT;
  		}
-@@ -590,7 +875,7 @@ static long hab_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
+@@ -590,19 +875,26 @@ static long hab_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
  
  	if (ret == 0 && _IOC_SIZE(cmd) && (cmd & IOC_OUT))
  		if (copy_to_user((void __user *) arg, data, _IOC_SIZE(cmd))) {
@@ -637,7 +637,27 @@ index c6df36f..e65bded 100644
  			ret = -EFAULT;
  		}
  
-@@ -635,14 +920,12 @@ static const struct dma_map_ops hab_dma_ops = {
+ 	return ret;
+ }
+ 
++static long hab_compat_ioctl(struct file *filep, unsigned int cmd,
++	unsigned long arg)
++{
++	return hab_ioctl(filep, cmd, arg);
++}
++
+ static const struct file_operations hab_fops = {
+ 	.owner = THIS_MODULE,
+ 	.open = hab_open,
+ 	.release = hab_release,
+ 	.mmap = habmem_imp_hyp_mmap,
+-	.unlocked_ioctl = hab_ioctl
++	.unlocked_ioctl = hab_ioctl,
++	.compat_ioctl = hab_compat_ioctl
+ };
+ 
+ /*
+@@ -635,14 +927,12 @@ static const struct dma_map_ops hab_dma_ops = {
  static int __init hab_init(void)
  {
  	int result;
@@ -653,7 +673,7 @@ index c6df36f..e65bded 100644
  		return result;
  	}
  
-@@ -663,7 +946,7 @@ static int __init hab_init(void)
+@@ -663,7 +953,7 @@ static int __init hab_init(void)
  
  	if (IS_ERR(hab_driver.class)) {
  		result = PTR_ERR(hab_driver.class);
@@ -662,7 +682,7 @@ index c6df36f..e65bded 100644
  		goto err;
  	}
  
-@@ -672,28 +955,26 @@ static int __init hab_init(void)
+@@ -672,28 +962,26 @@ static int __init hab_init(void)
  
  	if (IS_ERR(hab_driver.dev)) {
  		result = PTR_ERR(hab_driver.dev);
@@ -705,7 +725,7 @@ index c6df36f..e65bded 100644
  
  err:
  	if (!IS_ERR_OR_NULL(hab_driver.dev))
-@@ -703,6 +984,7 @@ err:
+@@ -703,6 +991,7 @@ err:
  	cdev_del(&hab_driver.cdev);
  	unregister_chrdev_region(dev, 1);
  
@@ -714,7 +734,7 @@ index c6df36f..e65bded 100644
  }
  
 diff --git a/drivers/soc/qcom/hab/hab.h b/drivers/soc/qcom/hab/hab.h
-index 805e5b4..b38e0a7 100644
+index 805e5b4a7008..b38e0a7397e6 100644
 --- a/drivers/soc/qcom/hab/hab.h
 +++ b/drivers/soc/qcom/hab/hab.h
 @@ -12,8 +12,7 @@
@@ -1045,7 +1065,7 @@ index 805e5b4..b38e0a7 100644
  /* Global singleton HAB instance */
 diff --git a/drivers/soc/qcom/hab/hab_log.h b/drivers/soc/qcom/hab/hab_log.h
 new file mode 100644
-index 0000000..d82d740
+index 000000000000..d82d740fb5ef
 --- /dev/null
 +++ b/drivers/soc/qcom/hab/hab_log.h
 @@ -0,0 +1,28 @@
@@ -1078,7 +1098,7 @@ index 0000000..d82d740
 +
 +#endif /* __HAB_LOG_H */
 diff --git a/drivers/soc/qcom/hab/hab_mem_linux.c b/drivers/soc/qcom/hab/hab_mem_linux.c
-index ab4b9d0..1763614 100644
+index ab4b9d0885cb..17636146701b 100644
 --- a/drivers/soc/qcom/hab/hab_mem_linux.c
 +++ b/drivers/soc/qcom/hab/hab_mem_linux.c
 @@ -35,6 +35,7 @@ struct importer_context {
@@ -1287,7 +1307,7 @@ index ab4b9d0..1763614 100644
  		return -EINVAL;
  	}
 diff --git a/drivers/soc/qcom/hab/hab_mimex.c b/drivers/soc/qcom/hab/hab_mimex.c
-index aaef9aa..2bdaddcc 100644
+index aaef9aa9f414..2bdaddcc6579 100644
 --- a/drivers/soc/qcom/hab/hab_mimex.c
 +++ b/drivers/soc/qcom/hab/hab_mimex.c
 @@ -31,11 +31,11 @@ static int hab_export_ack_find(struct uhab_context *ctx,
@@ -1437,7 +1457,7 @@ index aaef9aa..2bdaddcc 100644
  		kfree(exp);
  	}
 diff --git a/drivers/soc/qcom/hab/hab_msg.c b/drivers/soc/qcom/hab/hab_msg.c
-index f08cc83..9d2e746 100644
+index f08cc83fe9fc..9d2e74612131 100644
 --- a/drivers/soc/qcom/hab/hab_msg.c
 +++ b/drivers/soc/qcom/hab/hab_msg.c
 @@ -55,13 +55,12 @@ hab_msg_dequeue(struct virtual_channel *vchan, int wait_flag)
@@ -1639,7 +1659,7 @@ index f08cc83..9d2e746 100644
  	}
  	if (vchan)
 diff --git a/drivers/soc/qcom/hab/hab_open.c b/drivers/soc/qcom/hab/hab_open.c
-index 66468aa..b7326bb 100644
+index 66468aa43afd..b7326bb5dfe9 100644
 --- a/drivers/soc/qcom/hab/hab_open.c
 +++ b/drivers/soc/qcom/hab/hab_open.c
 @@ -42,7 +42,7 @@ int hab_open_request_send(struct hab_open_request *request)
@@ -1677,7 +1697,7 @@ index 66468aa..b7326bb 100644
  	return ret;
 diff --git a/drivers/soc/qcom/hab/hab_parser.c b/drivers/soc/qcom/hab/hab_parser.c
 new file mode 100644
-index 0000000..bae0e08
+index 000000000000..bae0e0883b01
 --- /dev/null
 +++ b/drivers/soc/qcom/hab/hab_parser.c
 @@ -0,0 +1,67 @@
@@ -1749,7 +1769,7 @@ index 0000000..bae0e08
 +		mmid_start/100, (mmid_end-mmid_start)/100+1, HABCFG_BE_FALSE);
 +}
 diff --git a/drivers/soc/qcom/hab/hab_pchan.c b/drivers/soc/qcom/hab/hab_pchan.c
-index 1ad727f7..eef839f 100644
+index 1ad727f7d90f..eef839f0e877 100644
 --- a/drivers/soc/qcom/hab/hab_pchan.c
 +++ b/drivers/soc/qcom/hab/hab_pchan.c
 @@ -31,10 +31,13 @@ hab_pchan_alloc(struct hab_device *habdev, int otherend_id)
@@ -1792,7 +1812,7 @@ index 1ad727f7..eef839f 100644
  	if (pchan && !kref_get_unless_zero(&pchan->refcount))
  		pchan = NULL;
 diff --git a/drivers/soc/qcom/hab/hab_qvm.c b/drivers/soc/qcom/hab/hab_qvm.c
-index a37590f..cb32143 100644
+index a37590f23c61..cb32143344ab 100644
 --- a/drivers/soc/qcom/hab/hab_qvm.c
 +++ b/drivers/soc/qcom/hab/hab_qvm.c
 @@ -21,9 +21,52 @@
@@ -2232,7 +2252,7 @@ index a37590f..cb32143 100644
  
  core_initcall(hab_shmem_init);
 diff --git a/drivers/soc/qcom/hab/hab_qvm.h b/drivers/soc/qcom/hab/hab_qvm.h
-index e94b82f..e172e12 100644
+index e94b82f87942..e172e128983b 100644
 --- a/drivers/soc/qcom/hab/hab_qvm.h
 +++ b/drivers/soc/qcom/hab/hab_qvm.h
 @@ -28,8 +28,10 @@ struct qvm_channel {
@@ -2263,7 +2283,7 @@ index e94b82f..e172e12 100644
 +void hab_pipe_reset(struct physical_channel *pchan);
  #endif /* __HAB_QNX_H */
 diff --git a/drivers/soc/qcom/hab/hab_vchan.c b/drivers/soc/qcom/hab/hab_vchan.c
-index 75a3fad..6b6e8ef 100644
+index 75a3fad68ab5..6b6e8efe324e 100644
 --- a/drivers/soc/qcom/hab/hab_vchan.c
 +++ b/drivers/soc/qcom/hab/hab_vchan.c
 @@ -28,7 +28,8 @@ hab_vchan_alloc(struct uhab_context *ctx, struct physical_channel *pchan)
@@ -2383,7 +2403,7 @@ index 75a3fad..6b6e8ef 100644
  
  void hab_vchan_stop_notify(struct virtual_channel *vchan)
 diff --git a/drivers/soc/qcom/hab/khab.c b/drivers/soc/qcom/hab/khab.c
-index f749977..05e6aa2 100644
+index f7499773ae42..05e6aa2fa7ca 100644
 --- a/drivers/soc/qcom/hab/khab.c
 +++ b/drivers/soc/qcom/hab/khab.c
 @@ -117,7 +117,7 @@ int32_t habmm_import(int32_t handle, void **buff_shared, uint32_t size_bytes,
@@ -2396,7 +2416,7 @@ index f749977..05e6aa2 100644
  
  	return ret;
 diff --git a/drivers/soc/qcom/hab/qvm_comm.c b/drivers/soc/qcom/hab/qvm_comm.c
-index 20a631e..a48cefd 100644
+index 20a631e13794..a48cefd8830b 100644
 --- a/drivers/soc/qcom/hab/qvm_comm.c
 +++ b/drivers/soc/qcom/hab/qvm_comm.c
 @@ -21,6 +21,7 @@ static inline void habhyp_notify(void *commdev)
@@ -2463,7 +2483,7 @@ index 20a631e..a48cefd 100644
  	}
  	spin_unlock_bh(&pchan->rxbuf_lock);
 diff --git a/include/uapi/linux/habmm.h b/include/uapi/linux/habmm.h
-index 902bd35..59b603a0 100644
+index 902bd35ee474..59b603a0fcf7 100644
 --- a/include/uapi/linux/habmm.h
 +++ b/include/uapi/linux/habmm.h
 @@ -73,8 +73,9 @@ struct hab_unimport {
@@ -2509,5 +2529,5 @@ index 902bd35..59b603a0 100644
  
  #define HABMM_EXP_MEM_TYPE_DMA 0x00000001
 -- 
-1.9.1
+2.11.0
 
