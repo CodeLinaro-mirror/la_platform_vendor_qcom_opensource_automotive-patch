@@ -1,4 +1,4 @@
-From 45febf86bec1d5f47320074e8ed3fe51ae72a5ed Mon Sep 17 00:00:00 2001
+From f94cb480a0e2ac673fe7bf32e0bc18fa39d1a7ea Mon Sep 17 00:00:00 2001
 From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
 Date: Sun, 3 Dec 2017 12:05:06 +0530
 Subject: [PATCH] 8996-GVMQ: Re-work platform changes with new source
@@ -6,8 +6,9 @@ Subject: [PATCH] 8996-GVMQ: Re-work platform changes with new source
 Change-Id: Ia77608130189136650e3f20ec2d4c0d48f9be90b
 ---
  BoardConfig.mk  | 15 ++++++++-------
+ manifest.xml    |  9 ---------
  msm8996_gvmq.mk | 24 ++++++++++++++++++------
- 2 files changed, 26 insertions(+), 13 deletions(-)
+ 3 files changed, 26 insertions(+), 22 deletions(-)
 
 diff --git a/BoardConfig.mk b/BoardConfig.mk
 index 4099d9d..d47b740 100644
@@ -55,6 +56,26 @@ index 4099d9d..d47b740 100644
  
  # Enable build with MSM kernel
  TARGET_COMPILE_WITH_MSM_KERNEL := true
+diff --git a/manifest.xml b/manifest.xml
+index 88d8ce3..e6f7929 100644
+--- a/manifest.xml
++++ b/manifest.xml
+@@ -159,15 +159,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+         </interface>
+     </hal>
+     <hal format="hidl">
+-        <name>android.hardware.sensors</name>
+-        <transport>hwbinder</transport>
+-        <version>1.0</version>
+-        <interface>
+-            <name>ISensors</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+-    <hal format="hidl">
+         <name>android.hardware.camera.provider</name>
+         <transport>hwbinder</transport>
+         <version>2.4</version>
 diff --git a/msm8996_gvmq.mk b/msm8996_gvmq.mk
 index de45d22..69300e4 100644
 --- a/msm8996_gvmq.mk
@@ -124,5 +145,5 @@ index de45d22..69300e4 100644
  PRODUCT_LOCALES += th_TH vi_VN tl_PH hi_IN ar_EG ru_RU tr_TR pt_BR bn_IN mr_IN ta_IN te_IN zh_HK \
          in_ID my_MM km_KH sw_KE uk_UA pl_PL sr_RS sl_SI fa_IR kn_IN ml_IN ur_IN gu_IN or_IN
 -- 
-1.9.1
+2.11.0
 
