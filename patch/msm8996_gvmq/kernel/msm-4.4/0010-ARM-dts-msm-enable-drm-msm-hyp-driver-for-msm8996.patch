@@ -1,0 +1,31 @@
+From f9b7827bd4b516ab88d5ff2befb569ff534b215b Mon Sep 17 00:00:00 2001
+From: Camus Wong <camusw@codeaurora.org>
+Date: Sat, 9 Dec 2017 14:28:54 -0500
+Subject: [PATCH 10/11] ARM: dts: msm: enable drm msm-hyp driver for msm8996
+
+Enable virtual kernel drm driver for hypervisor environment for msm8996.
+
+Change-Id: I6305e088e4b844d3f7dfe1620bd6d68cdaf6432f
+Signed-off-by: Camus Wong <camusw@codeaurora.org>
+---
+ arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi
+index 0edbd9a..b8fd2f3 100644
+--- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi
++++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi
+@@ -714,6 +714,10 @@
+ 		compatible = "qcom,msm-pcm-hostless";
+ 	};
+ 
++	sde_kms_hyp: qcom,sde_kms_hyp@900000 {
++		compatible = "qcom,sde-kms-hyp";
++	};
++
+ 	qcom,sps {
+ 		compatible = "qcom,msm_sps_4k";
+ 		qcom,device-type = <3>;
+-- 
+1.9.1
+
