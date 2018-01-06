@@ -1,18 +1,20 @@
-From 1561fc8d1aeb316ba6f80fb10927b5a3f46846d2 Mon Sep 17 00:00:00 2001
-From: Kui Gao <kuig@codeaurora.org>
-Date: Tue, 18 Jul 2017 18:10:27 +0800
+From d3d51f94387cab9e4abdaaaf08aefe7fec04227b Mon Sep 17 00:00:00 2001
+From: Camus Wong <camusw@codeaurora.org>
+Date: Tue, 31 Oct 2017 20:27:19 -0400
 Subject: [PATCH] [DRM front-end] display DRM front-end
 
 Add a display DRM front-end software for the new architecture
 
+Change-Id: Ifdd441f8b0485b06aef695d9ea75e682f426f84a
 Signed-off-by: Camus Wong <camusw@codeaurora.org>
-
-Change-Id: I9531d1477e0be53457959846da2894cee34fcb7a
 ---
  Android.mk           |  6 ++++
+ Makefile.am          | 11 ++++++-
+ Makefile.sources     |  4 +--
+ configure.ac         | 15 ++++++++++
  include/drm/fe_drm.h | 48 ++++++++++++++++++++++++++++++
- xf86drm.c            | 82 +++++++++++++++++++++++++++++++++++++++++++++++++---
- 3 files changed, 132 insertions(+), 4 deletions(-)
+ xf86drm.c            | 84 ++++++++++++++++++++++++++++++++++++++++++++++++----
+ 6 files changed, 160 insertions(+), 8 deletions(-)
  create mode 100644 include/drm/fe_drm.h
 
 diff --git a/Android.mk b/Android.mk
@@ -32,15 +34,114 @@ index 42d254c..f8a0afb 100644
  # Static library for the device (recovery)
  include $(CLEAR_VARS)
  
+diff --git a/Makefile.am b/Makefile.am
+index 11ed102..591eb4b 100644
+--- a/Makefile.am
++++ b/Makefile.am
+@@ -38,7 +38,8 @@ AM_DISTCHECK_CONFIGURE_FLAGS = \
+ 	--enable-install-test-programs \
+ 	--enable-cairo-tests \
+ 	--enable-manpages \
+-	--enable-valgrind
++	--enable-valgrind \
++	--enable-drm_fe
+ 
+ pkgconfigdir = @pkgconfigdir@
+ pkgconfig_DATA = libdrm.pc
+@@ -108,11 +109,19 @@ libdrm_la_LTLIBRARIES = libdrm.la
+ libdrm_ladir = $(libdir)
+ libdrm_la_LDFLAGS = -version-number 2:4:0 -no-undefined
+ libdrm_la_LIBADD = @CLOCK_LIB@ -lm
++if HAVE_DRM_FE
++libdrm_la_LIBADD += @DLOPEN_LIBS@
++endif
+ 
+ libdrm_la_CPPFLAGS = -I$(top_srcdir)/include/drm
+ AM_CFLAGS = \
+ 	$(WARN_CFLAGS) \
+ 	$(VALGRIND_CFLAGS)
++if HAVE_DRM_FE
++AM_CFLAGS += \
++        -DLIBDIR='"$(libdir)"' \
++        -DDRM_FE
++endif
+ 
+ libdrm_la_SOURCES = $(LIBDRM_FILES)
+ 
+diff --git a/Makefile.sources b/Makefile.sources
+index a77f48d..2ca8336 100644
+--- a/Makefile.sources
++++ b/Makefile.sources
+@@ -8,13 +8,13 @@ LIBDRM_FILES := \
+ 	xf86drmMode.c \
+ 	xf86atomic.h \
+ 	libdrm_macros.h \
+-	libdrm_lists.h \
+ 	util_double_list.h \
+ 	util_math.h
+ 
+ LIBDRM_H_FILES := \
+ 	xf86drm.h \
+-	xf86drmMode.h
++	xf86drmMode.h \
++	libdrm_lists.h
+ 
+ LIBDRM_INCLUDE_H_FILES := \
+ 	include/drm/drm.h \
+diff --git a/configure.ac b/configure.ac
+index f729fd8..8ee8c21 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -136,6 +136,11 @@ AC_ARG_ENABLE(install-test-programs,
+ 		  [Install test programs (default: no)]),
+ 		  [INSTALL_TESTS=$enableval], [INSTALL_TESTS=no])
+ 
++AC_ARG_ENABLE(drm_fe,
++	      AS_HELP_STRING([--enable-drm_fe],
++	      [Enable support for the DRM front-end (default: disabled)]),
++	      [DRM_FE=$enableval], [DRM_FE=auto])
++
+ dnl ===========================================================================
+ dnl check compiler flags
+ AC_DEFUN([LIBDRM_CC_TRY_FLAG], [
+@@ -162,6 +167,10 @@ AC_CHECK_FUNCS([clock_gettime], [CLOCK_LIB=],
+                              [AC_MSG_ERROR([Couldn't find clock_gettime])])])
+ AC_SUBST([CLOCK_LIB])
+ 
++AC_CHECK_FUNC([dlopen], [],
++              AC_CHECK_LIB([dl], [dlopen], DLOPEN_LIBS="-ldl"))
++AC_SUBST(DLOPEN_LIBS)
++
+ AC_CHECK_FUNCS([open_memstream], [HAVE_OPEN_MEMSTREAM=yes])
+ 
+ dnl Use lots of warning flags with with gcc and compatible compilers
+@@ -406,6 +415,11 @@ if test "x$INSTALL_TESTS" = xyes; then
+ 	AC_DEFINE(HAVE_INSTALL_TESTS, 1, [Install test programs])
+ fi
+ 
++AM_CONDITIONAL(HAVE_DRM_FE, [test "x$DRM_FE" = xyes])
++if test "x$DRM_FE" = xyes; then
++        AC_DEFINE(HAVE_DRM_FE, 1, [Have DRM front-end support])
++fi
++
+ AC_ARG_ENABLE([cairo-tests],
+               [AS_HELP_STRING([--enable-cairo-tests],
+                               [Enable support for Cairo rendering in tests (default: auto)])],
+@@ -540,4 +554,5 @@ echo "  EXYNOS API     $EXYNOS"
+ echo "  Freedreno API  $FREEDRENO (kgsl: $FREEDRENO_KGSL)"
+ echo "  Tegra API      $TEGRA"
+ echo "  Rockchip API   $ROCKCHIP"
++echo "  drm_fe API     $DRM_FE"
+ echo ""
 diff --git a/include/drm/fe_drm.h b/include/drm/fe_drm.h
 new file mode 100644
-index 0000000..52c47fa
+index 0000000..32bb84a
 --- /dev/null
 +++ b/include/drm/fe_drm.h
 @@ -0,0 +1,48 @@
 +/*
 +* Copyright (c) 2017, The Linux Foundation. All rights reserved.
-+* 
++*
 +* Redistribution and use in source and binary forms, with or without
 +* modification, are permitted provided that the following conditions are
 +* met:
@@ -53,7 +154,7 @@ index 0000000..52c47fa
 +* 	* Neither the name of The Linux Foundation nor the names of its
 +* 	  contributors may be used to endorse or promote products derived
 +* 	  from this software without specific prior written permission.
-+* 
++*
 +* THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
 +* WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
 +* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
@@ -87,7 +188,7 @@ index 0000000..52c47fa
 +#endif
 +
 diff --git a/xf86drm.c b/xf86drm.c
-index 7e28b4f..0b71e31 100644
+index 67f9f83..32fbf5f 100644
 --- a/xf86drm.c
 +++ b/xf86drm.c
 @@ -66,6 +66,10 @@
@@ -165,10 +266,11 @@ index 7e28b4f..0b71e31 100644
 +    }
 +#endif
      do {
+-	ret = ioctl(fd, request, arg);
 +#if DRM_FE
-+	ret = drm_intf_fe->drmioctl_fe(fd, request, arg);
++        ret = drm_intf_fe->drmioctl_fe(fd, request, arg);
 +#else
- 	ret = ioctl(fd, request, arg);
++        ret = ioctl(fd, request, arg);
 +#endif
      } while (ret == -1 && (errno == EINTR || errno == EAGAIN));
      return ret;
