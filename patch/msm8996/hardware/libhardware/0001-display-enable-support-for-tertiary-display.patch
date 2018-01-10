@@ -1,0 +1,40 @@
+From 4add2aa0a322ac0606ff2deec1c2d9e65bc595ce Mon Sep 17 00:00:00 2001
+From: Rahul Sharma <sharah@codeaurora.org>
+Date: Mon, 17 Apr 2017 18:22:51 +0530
+Subject: [PATCH] display: enable support for tertiary display
+
+This change defines the enum for tertiary display so that surfaceflinger
+can know the underlying displays.
+
+Change-Id: I7484287356c1117594850adfeaadf511823604e2
+---
+ include/hardware/hwcomposer_defs.h | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/include/hardware/hwcomposer_defs.h b/include/hardware/hwcomposer_defs.h
+index 1e81e6e..d6a2cc4 100644
+--- a/include/hardware/hwcomposer_defs.h
++++ b/include/hardware/hwcomposer_defs.h
+@@ -255,15 +255,17 @@ enum {
+     HWC_DISPLAY_PRIMARY     = 0,
+     HWC_DISPLAY_EXTERNAL    = 1,    // HDMI, DP, etc.
+     HWC_DISPLAY_VIRTUAL     = 2,
++    HWC_DISPLAY_TERTIARY    = 3,
+ 
+-    HWC_NUM_PHYSICAL_DISPLAY_TYPES = 2,
+-    HWC_NUM_DISPLAY_TYPES          = 3,
++    HWC_NUM_PHYSICAL_DISPLAY_TYPES = 3,
++    HWC_NUM_DISPLAY_TYPES          = 4,
+ };
+ 
+ enum {
+     HWC_DISPLAY_PRIMARY_BIT     = 1 << HWC_DISPLAY_PRIMARY,
+     HWC_DISPLAY_EXTERNAL_BIT    = 1 << HWC_DISPLAY_EXTERNAL,
+     HWC_DISPLAY_VIRTUAL_BIT     = 1 << HWC_DISPLAY_VIRTUAL,
++    HWC_DISPLAY_TERTIARY_BIT    = 1 << HWC_DISPLAY_TERTIARY,
+ };
+ 
+ /* Display power modes */
+-- 
+1.9.1
+
