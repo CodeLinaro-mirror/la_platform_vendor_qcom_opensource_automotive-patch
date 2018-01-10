@@ -1,0 +1,485 @@
+From 456207f69fb9ffb931e6908d055a76e40f62f3ca Mon Sep 17 00:00:00 2001
+From: Rahul Sharma <sharah@codeaurora.org>
+Date: Mon, 8 Jan 2018 23:15:26 +0530
+Subject: [PATCH] surfaceflinger: display: Handling of tertiary display
+
+This change enables the handling of tertiary display in Surfaceflinger.
+
+Change-Id: Ia836645855f0a7cb426c6d7ca290e630010578d3
+---
+ libs/gui/include/gui/ISurfaceComposer.h            |  3 +-
+ services/surfaceflinger/DisplayDevice.cpp          | 13 ++++---
+ services/surfaceflinger/DisplayDevice.h            |  5 ++-
+ services/surfaceflinger/DisplayHardware/HWC2.cpp   |  3 +-
+ .../surfaceflinger/DisplayHardware/HWComposer.cpp  | 14 +++++---
+ .../surfaceflinger/DisplayHardware/HWComposer.h    |  2 +-
+ services/surfaceflinger/EventThread.cpp            |  8 ++---
+ services/surfaceflinger/EventThread.h              |  2 +-
+ services/surfaceflinger/SurfaceFlinger.cpp         | 40 ++++++++++++++++------
+ services/surfaceflinger/SurfaceFlinger.h           |  4 +--
+ services/surfaceflinger/SurfaceFlinger_hwc1.cpp    | 18 +++++-----
+ 11 files changed, 72 insertions(+), 40 deletions(-)
+
+diff --git a/libs/gui/include/gui/ISurfaceComposer.h b/libs/gui/include/gui/ISurfaceComposer.h
+index f80ba00..5de6fed 100644
+--- a/libs/gui/include/gui/ISurfaceComposer.h
++++ b/libs/gui/include/gui/ISurfaceComposer.h
+@@ -62,7 +62,8 @@ public:
+ 
+     enum {
+         eDisplayIdMain = 0,
+-        eDisplayIdHdmi = 1
++        eDisplayIdHdmi = 1,
++        eDisplayIdTertiary = 3
+     };
+ 
+     enum Rotation {
+diff --git a/services/surfaceflinger/DisplayDevice.cpp b/services/surfaceflinger/DisplayDevice.cpp
+index d27fce1..ddd36f4 100644
+--- a/services/surfaceflinger/DisplayDevice.cpp
++++ b/services/surfaceflinger/DisplayDevice.cpp
+@@ -153,7 +153,7 @@ DisplayDevice::DisplayDevice(
+     // * In makeCurrent(), using eglSwapInterval. Some EGL drivers set the
+     //   window's swap interval in eglMakeCurrent, so they'll override the
+     //   interval we set here.
+-    if (mType >= DisplayDevice::DISPLAY_VIRTUAL)
++    if (mType == DisplayDevice::DISPLAY_VIRTUAL)
+         window->setSwapInterval(window, 0);
+ 
+     mConfig = config;
+@@ -167,7 +167,7 @@ DisplayDevice::DisplayDevice(
+     mFrame.makeInvalid();
+ 
+     // virtual displays are always considered enabled
+-    mPowerMode = (mType >= DisplayDevice::DISPLAY_VIRTUAL) ?
++    mPowerMode = (mType == DisplayDevice::DISPLAY_VIRTUAL) ?
+                   HWC_POWER_MODE_NORMAL : HWC_POWER_MODE_OFF;
+ 
+     // Name the display.  The name will be replaced shortly if the display
+@@ -179,6 +179,9 @@ DisplayDevice::DisplayDevice(
+         case DISPLAY_EXTERNAL:
+             mDisplayName = "HDMI Screen";
+             break;
++        case DISPLAY_TERTIARY:
++            mDisplayName = "Tertiary Screen";
++            break;
+         default:
+             mDisplayName = "Virtual Screen";    // e.g. Overlay #n
+             break;
+@@ -208,7 +211,7 @@ void DisplayDevice::disconnect(HWComposer& hwc) {
+     if (mHwcDisplayId >= 0) {
+         hwc.disconnectDisplay(mHwcDisplayId);
+ #ifndef USE_HWC2
+-        if (mHwcDisplayId >= DISPLAY_VIRTUAL)
++        if (mHwcDisplayId == DISPLAY_VIRTUAL)
+             hwc.freeDisplayId(mHwcDisplayId);
+ #endif
+         mHwcDisplayId = -1;
+@@ -331,7 +334,7 @@ void DisplayDevice::swapBuffers(HWComposer& hwc) const {
+     //    (b) this is a virtual display
+     if (hwc.initCheck() != NO_ERROR ||
+             (hwc.hasGlesComposition(mHwcDisplayId) &&
+-             (hwc.supportsFramebufferTarget() || mType >= DISPLAY_VIRTUAL))) {
++             (hwc.supportsFramebufferTarget() || mType == DISPLAY_VIRTUAL))) {
+ #endif
+         EGLBoolean success = eglSwapBuffers(mDisplay, mSurface);
+         if (!success) {
+@@ -377,7 +380,7 @@ EGLBoolean DisplayDevice::makeCurrent(EGLDisplay dpy, EGLContext ctx) const {
+     if (sur != mSurface) {
+         result = eglMakeCurrent(dpy, mSurface, mSurface, ctx);
+         if (result == EGL_TRUE) {
+-            if (mType >= DisplayDevice::DISPLAY_VIRTUAL)
++            if (mType == DisplayDevice::DISPLAY_VIRTUAL)
+                 eglSwapInterval(dpy, 0);
+         }
+     }
+diff --git a/services/surfaceflinger/DisplayDevice.h b/services/surfaceflinger/DisplayDevice.h
+index f38b4ae..af2e0a7 100644
+--- a/services/surfaceflinger/DisplayDevice.h
++++ b/services/surfaceflinger/DisplayDevice.h
+@@ -71,7 +71,10 @@ public:
+         DISPLAY_PRIMARY     = HWC_DISPLAY_PRIMARY,
+         DISPLAY_EXTERNAL    = HWC_DISPLAY_EXTERNAL,
+         DISPLAY_VIRTUAL     = HWC_DISPLAY_VIRTUAL,
++        DISPLAY_TERTIARY    = HWC_DISPLAY_TERTIARY,
++
+         NUM_BUILTIN_DISPLAY_TYPES = HWC_NUM_PHYSICAL_DISPLAY_TYPES,
++        NUM_DISPLAY_TYPES   = HWC_NUM_DISPLAY_TYPES
+     };
+ 
+     enum {
+@@ -290,7 +293,7 @@ struct DisplayDeviceState {
+ 
+     bool isValid() const { return type >= 0; }
+     bool isMainDisplay() const { return type == DisplayDevice::DISPLAY_PRIMARY; }
+-    bool isVirtualDisplay() const { return type >= DisplayDevice::DISPLAY_VIRTUAL; }
++    bool isVirtualDisplay() const { return type == DisplayDevice::DISPLAY_VIRTUAL; }
+ 
+     static std::atomic<int32_t> nextDisplayId;
+     int32_t displayId = nextDisplayId++;
+diff --git a/services/surfaceflinger/DisplayHardware/HWC2.cpp b/services/surfaceflinger/DisplayHardware/HWC2.cpp
+index dde95d9..8c868cd 100644
+--- a/services/surfaceflinger/DisplayHardware/HWC2.cpp
++++ b/services/surfaceflinger/DisplayHardware/HWC2.cpp
+@@ -640,7 +640,8 @@ void Display::discardCommands()
+ // For use by Device
+ 
+ void Display::setConnected(bool connected) {
+-    if (!mIsConnected && connected && mType == DisplayType::Physical) {
++//    if (!mIsConnected && connected && mType == DisplayType::Physical) {
++    if (!mIsConnected && connected) {
+         mComposer.setClientTargetSlotCount(mId);
+         loadConfigs();
+     }
+diff --git a/services/surfaceflinger/DisplayHardware/HWComposer.cpp b/services/surfaceflinger/DisplayHardware/HWComposer.cpp
+index 614703e..159fd10 100644
+--- a/services/surfaceflinger/DisplayHardware/HWComposer.cpp
++++ b/services/surfaceflinger/DisplayHardware/HWComposer.cpp
+@@ -61,7 +61,7 @@ namespace android {
+ 
+ HWComposer::HWComposer(bool useVrComposer)
+     : mHwcDevice(),
+-      mDisplayData(2),
++      mDisplayData(4),
+       mFreeDisplaySlots(),
+       mHwcDisplaySlots(),
+       mCBContext(),
+@@ -129,13 +129,19 @@ void HWComposer::onHotplug(hwc2_display_t displayId,
+                 " display would be connected");
+         mDisplayData[0].hwcDisplay = mHwcDevice->getDisplayById(displayId);
+         mHwcDisplaySlots[displayId] = 0;
+-    } else {
++    } else if (!mDisplayData[1].hwcDisplay) {
+         // Disconnect is handled through HWComposer::disconnectDisplay via
+         // SurfaceFlinger's onHotplugReceived callback handling
+         if (connection == HWC2::Connection::Connected) {
+             mDisplayData[1].hwcDisplay = mHwcDevice->getDisplayById(displayId);
+             mHwcDisplaySlots[displayId] = 1;
+         }
++    } else {
++       if (connection == HWC2::Connection::Connected) {
++        // Displayslot 2 is kept for virtual display
++            mDisplayData[3].hwcDisplay = mHwcDevice->getDisplayById(displayId);
++            mHwcDisplaySlots[displayId] = 3;
++        }
+     }
+ }
+ 
+@@ -366,7 +372,7 @@ status_t HWComposer::setActiveColorMode(int32_t displayId, android_color_mode_t
+ 
+ 
+ void HWComposer::setVsyncEnabled(int32_t displayId, HWC2::Vsync enabled) {
+-    if (displayId < 0 || displayId >= HWC_DISPLAY_VIRTUAL) {
++    if (displayId < 0 || displayId == HWC_DISPLAY_VIRTUAL) {
+         ALOGD("setVsyncEnabled: Ignoring for virtual display %d", displayId);
+         return;
+     }
+@@ -665,7 +671,7 @@ status_t HWComposer::setPowerMode(int32_t displayId, int32_t intMode) {
+         ALOGE("setPowerMode: Bad display");
+         return BAD_INDEX;
+     }
+-    if (displayId >= VIRTUAL_DISPLAY_ID_BASE) {
++    if (displayId == HWC_DISPLAY_VIRTUAL) {
+         ALOGE("setPowerMode: Virtual display %d passed in, returning",
+                 displayId);
+         return BAD_INDEX;
+diff --git a/services/surfaceflinger/DisplayHardware/HWComposer.h b/services/surfaceflinger/DisplayHardware/HWComposer.h
+index e6653ed..8b90e08 100644
+--- a/services/surfaceflinger/DisplayHardware/HWComposer.h
++++ b/services/surfaceflinger/DisplayHardware/HWComposer.h
+@@ -170,7 +170,7 @@ public:
+ 
+     android::Hwc2::Composer* getComposer() const { return mHwcDevice->getComposer(); }
+ private:
+-    static const int32_t VIRTUAL_DISPLAY_ID_BASE = 2;
++    static const int32_t VIRTUAL_DISPLAY_ID_BASE = HWC_DISPLAY_VIRTUAL;
+ 
+     bool isValidDisplay(int32_t displayId) const;
+     static void validateChange(HWC2::Composition from, HWC2::Composition to);
+diff --git a/services/surfaceflinger/EventThread.cpp b/services/surfaceflinger/EventThread.cpp
+index a9bb2ba..7ed410c 100644
+--- a/services/surfaceflinger/EventThread.cpp
++++ b/services/surfaceflinger/EventThread.cpp
+@@ -52,7 +52,7 @@ EventThread::EventThread(const sp<VSyncSource>& src, SurfaceFlinger& flinger, bo
+       mVsyncHintSent(false),
+       mInterceptVSyncs(interceptVSyncs) {
+ 
+-    for (int32_t i=0 ; i<DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES ; i++) {
++    for (int32_t i=0 ; i<=DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES ; i++) {
+         mVSyncEvent[i].header.type = DisplayEventReceiver::DISPLAY_EVENT_VSYNC;
+         mVSyncEvent[i].header.id = 0;
+         mVSyncEvent[i].header.timestamp = 0;
+@@ -164,11 +164,11 @@ void EventThread::onVSyncEvent(nsecs_t timestamp) {
+ }
+ 
+ void EventThread::onHotplugReceived(int type, bool connected) {
+-    ALOGE_IF(type >= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES,
++    ALOGE_IF(type > DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES,
+             "received hotplug event for an invalid display (id=%d)", type);
+ 
+     Mutex::Autolock _l(mLock);
+-    if (type < DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
++    if (type <= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
+         DisplayEventReceiver::Event event;
+         event.header.type = DisplayEventReceiver::DISPLAY_EVENT_HOTPLUG;
+         event.header.id = type;
+@@ -222,7 +222,7 @@ Vector< sp<EventThread::Connection> > EventThread::waitForEvent(
+ 
+         size_t vsyncCount = 0;
+         nsecs_t timestamp = 0;
+-        for (int32_t i=0 ; i<DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES ; i++) {
++        for (int32_t i=0 ; i<=DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES ; i++) {
+             timestamp = mVSyncEvent[i].header.timestamp;
+             if (timestamp) {
+                 // we have a vsync event to dispatch
+diff --git a/services/surfaceflinger/EventThread.h b/services/surfaceflinger/EventThread.h
+index 6a59fbb..91316bb 100644
+--- a/services/surfaceflinger/EventThread.h
++++ b/services/surfaceflinger/EventThread.h
+@@ -125,7 +125,7 @@ private:
+     // protected by mLock
+     SortedVector< wp<Connection> > mDisplayEventConnections;
+     Vector< DisplayEventReceiver::Event > mPendingEvents;
+-    DisplayEventReceiver::Event mVSyncEvent[DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES];
++    DisplayEventReceiver::Event mVSyncEvent[DisplayDevice::NUM_DISPLAY_TYPES];
+     bool mUseSoftwareVSync;
+     bool mVsyncEnabled;
+ 
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index b932730..731d47b 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -357,7 +357,7 @@ void SurfaceFlinger::createBuiltinDisplayLocked(DisplayDevice::DisplayType type)
+ }
+ 
+ sp<IBinder> SurfaceFlinger::getBuiltInDisplay(int32_t id) {
+-    if (uint32_t(id) >= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
++    if (uint32_t(id) > DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
+         ALOGE("getDefaultDisplay: id=%d is not a valid default display id", id);
+         return NULL;
+     }
+@@ -729,7 +729,7 @@ status_t SurfaceFlinger::getDisplayConfigs(const sp<IBinder>& display,
+         return NAME_NOT_FOUND;
+ 
+     int32_t type = NAME_NOT_FOUND;
+-    for (int i=0 ; i<DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES ; i++) {
++    for (int i=0 ; i<=DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES ; i++) {
+         if (display == mBuiltinDisplays[i]) {
+             type = i;
+             break;
+@@ -862,7 +862,7 @@ void SurfaceFlinger::setActiveConfigInternal(const sp<DisplayDevice>& hw, int mo
+         return;
+     }
+ 
+-    if (type >= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
++    if (type == DisplayDevice::DISPLAY_VIRTUAL) {
+         ALOGW("Trying to set config for virtual display");
+         return;
+     }
+@@ -894,7 +894,7 @@ status_t SurfaceFlinger::setActiveConfig(const sp<IBinder>& display, int mode) {
+             if (hw == NULL) {
+                 ALOGE("Attempt to set active config = %d for null display %p",
+                         mMode, mDisplay.get());
+-            } else if (hw->getDisplayType() >= DisplayDevice::DISPLAY_VIRTUAL) {
++            } else if (hw->getDisplayType() == DisplayDevice::DISPLAY_VIRTUAL) {
+                 ALOGW("Attempt to set active config = %d for virtual display",
+                         mMode);
+             } else {
+@@ -918,7 +918,7 @@ status_t SurfaceFlinger::getDisplayColorModes(const sp<IBinder>& display,
+     }
+ 
+     int32_t type = NAME_NOT_FOUND;
+-    for (int i=0 ; i<DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES ; i++) {
++    for (int i=0 ; i<=DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES ; i++) {
+         if (display == mBuiltinDisplays[i]) {
+             type = i;
+             break;
+@@ -958,7 +958,7 @@ void SurfaceFlinger::setActiveColorModeInternal(const sp<DisplayDevice>& hw,
+         return;
+     }
+ 
+-    if (type >= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
++    if (type == DisplayDevice::DISPLAY_VIRTUAL) {
+         ALOGW("Trying to set config for virtual display");
+         return;
+     }
+@@ -994,7 +994,7 @@ status_t SurfaceFlinger::setActiveColorMode(const sp<IBinder>& display,
+             if (hw == nullptr) {
+                 ALOGE("Attempt to set active color mode %s (%d) for null display %p",
+                       decodeColorMode(mMode).c_str(), mMode, mDisplay.get());
+-            } else if (hw->getDisplayType() >= DisplayDevice::DISPLAY_VIRTUAL) {
++            } else if (hw->getDisplayType() == DisplayDevice::DISPLAY_VIRTUAL) {
+                 ALOGW("Attempt to set active color mode %s %d for virtual display",
+                       decodeColorMode(mMode).c_str(), mMode);
+             } else {
+@@ -1297,7 +1297,7 @@ void SurfaceFlinger::onHotplugReceived(int32_t sequenceId,
+             createBuiltinDisplayLocked(DisplayDevice::DISPLAY_PRIMARY);
+         }
+         createDefaultDisplayDevice();
+-    } else {
++    } else if (display == DisplayDevice::DISPLAY_EXTERNAL) {
+         if (sequenceId != mComposerSequenceId) {
+             return;
+         }
+@@ -1317,6 +1317,24 @@ void SurfaceFlinger::onHotplugReceived(int32_t sequenceId,
+         setTransactionFlags(eDisplayTransactionNeeded);
+ 
+         // Defer EventThread notification until SF has updated mDisplays.
++    } else {
++        if (sequenceId != mComposerSequenceId) {
++            return;
++        }
++        if (mHwc->isUsingVrComposer()) {
++            ALOGE("External displays are not supported by the vr hardware composer.");
++            return;
++        }
++        mHwc->onHotplug(display, connection);
++        auto type = DisplayDevice::DISPLAY_TERTIARY;
++        if (connection == HWC2::Connection::Connected) {
++            createBuiltinDisplayLocked(type);
++        } else {
++            mCurrentState.displays.removeItem(mBuiltinDisplays[type]);
++            mBuiltinDisplays[type].clear();
++            updateVisibleRegionsDirty();
++        }
++        setTransactionFlags(eDisplayTransactionNeeded);
+     }
+ }
+ 
+@@ -2089,7 +2107,7 @@ void SurfaceFlinger::handleTransactionLocked(uint32_t transactionFlags)
+                         sp<DisplayDevice> hw(getDisplayDeviceLocked(draw.keyAt(i)));
+                         if (hw != NULL)
+                             hw->disconnect(getHwComposer());
+-                        if (draw[i].type < DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES)
++                        if (draw[i].type <= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES)
+                             mEventThread->onHotplugReceived(draw[i].type, false);
+                         mDisplays.removeItem(draw.keyAt(i));
+                     } else {
+@@ -3353,7 +3371,7 @@ void SurfaceFlinger::setPowerModeInternal(const sp<DisplayDevice>& hw,
+     }
+ 
+     hw->setPowerMode(mode);
+-    if (type >= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
++    if (type == DisplayDevice::DISPLAY_VIRTUAL) {
+         ALOGW("Trying to set power mode for virtual display");
+         return;
+     }
+@@ -3441,7 +3459,7 @@ void SurfaceFlinger::setPowerMode(const sp<IBinder>& display, int mode) {
+             if (hw == NULL) {
+                 ALOGE("Attempt to set power mode = %d for null display %p",
+                         mMode, mDisplay.get());
+-            } else if (hw->getDisplayType() >= DisplayDevice::DISPLAY_VIRTUAL) {
++            } else if (hw->getDisplayType() == DisplayDevice::DISPLAY_VIRTUAL) {
+                 ALOGW("Attempt to set power mode = %d for virtual display",
+                         mMode);
+             } else {
+diff --git a/services/surfaceflinger/SurfaceFlinger.h b/services/surfaceflinger/SurfaceFlinger.h
+index e05cce2..d9a0579 100644
+--- a/services/surfaceflinger/SurfaceFlinger.h
++++ b/services/surfaceflinger/SurfaceFlinger.h
+@@ -548,7 +548,7 @@ private:
+ 
+     int32_t getDisplayType(const sp<IBinder>& display) {
+         if (!display.get()) return NAME_NOT_FOUND;
+-        for (int i = 0; i < DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES; ++i) {
++        for (int i = 0; i <= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES; ++i) {
+             if (display == mBuiltinDisplays[i]) {
+                 return i;
+             }
+@@ -717,7 +717,7 @@ private:
+     sp<EventControlThread> mEventControlThread;
+     EGLContext mEGLContext;
+     EGLDisplay mEGLDisplay;
+-    sp<IBinder> mBuiltinDisplays[DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES];
++    sp<IBinder> mBuiltinDisplays[DisplayDevice::NUM_DISPLAY_TYPES];
+ 
+     // Can only accessed from the main thread, these members
+     // don't need synchronization
+diff --git a/services/surfaceflinger/SurfaceFlinger_hwc1.cpp b/services/surfaceflinger/SurfaceFlinger_hwc1.cpp
+index b28fe68..ea73489 100644
+--- a/services/surfaceflinger/SurfaceFlinger_hwc1.cpp
++++ b/services/surfaceflinger/SurfaceFlinger_hwc1.cpp
+@@ -311,7 +311,7 @@ void SurfaceFlinger::createBuiltinDisplayLocked(DisplayDevice::DisplayType type)
+ }
+ 
+ sp<IBinder> SurfaceFlinger::getBuiltInDisplay(int32_t id) {
+-    if (uint32_t(id) >= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
++    if (uint32_t(id) > DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
+         ALOGE("getDefaultDisplay: id=%d is not a valid default display id", id);
+         return NULL;
+     }
+@@ -548,7 +548,7 @@ void SurfaceFlinger::init() {
+             "couldn't create EGLContext");
+ 
+     // initialize our non-virtual displays
+-    for (size_t i=0 ; i<DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES ; i++) {
++    for (size_t i=0 ; i<=DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES ; i++) {
+         DisplayDevice::DisplayType type((DisplayDevice::DisplayType)i);
+         // set-up the displays that are already connected
+         if (mHwc->isConnected(i) || type==DisplayDevice::DISPLAY_PRIMARY) {
+@@ -609,7 +609,7 @@ void SurfaceFlinger::init() {
+ }
+ 
+ int32_t SurfaceFlinger::allocateHwcDisplayId(DisplayDevice::DisplayType type) {
+-    return (uint32_t(type) < DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) ?
++    return (uint32_t(type) <= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) ?
+             type : mHwc->allocateDisplayId();
+ }
+ 
+@@ -786,7 +786,7 @@ void SurfaceFlinger::setActiveConfigInternal(const sp<DisplayDevice>& hw, int mo
+         return;
+     }
+ 
+-    if (type >= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
++    if (type == DisplayDevice::DISPLAY_VIRTUAL) {
+         ALOGW("Trying to set config for virtual display");
+         return;
+     }
+@@ -815,7 +815,7 @@ status_t SurfaceFlinger::setActiveConfig(const sp<IBinder>& display, int mode) {
+             if (hw == NULL) {
+                 ALOGE("Attempt to set active config = %d for null display %p",
+                         mMode, mDisplay.get());
+-            } else if (hw->getDisplayType() >= DisplayDevice::DISPLAY_VIRTUAL) {
++            } else if (hw->getDisplayType() == DisplayDevice::DISPLAY_VIRTUAL) {
+                 ALOGW("Attempt to set active config = %d for virtual display",
+                         mMode);
+             } else {
+@@ -1067,7 +1067,7 @@ void SurfaceFlinger::onHotplugReceived(HWComposer* /*composer*/, int type, bool
+         return;
+     }
+ 
+-    if (uint32_t(type) < DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
++    if (uint32_t(type) <= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
+         Mutex::Autolock _l(mStateLock);
+         if (connected) {
+             createBuiltinDisplayLocked((DisplayDevice::DisplayType)type);
+@@ -1648,7 +1648,7 @@ void SurfaceFlinger::handleTransactionLocked(uint32_t transactionFlags)
+                         sp<DisplayDevice> hw(getDisplayDeviceLocked(draw.keyAt(i)));
+                         if (hw != NULL)
+                             hw->disconnect(getHwComposer());
+-                        if (draw[i].type < DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES)
++                        if (draw[i].type <= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES)
+                             mEventThread->onHotplugReceived(draw[i].type, false);
+                         mDisplays.removeItem(draw.keyAt(i));
+                     } else {
+@@ -2853,7 +2853,7 @@ void SurfaceFlinger::setPowerModeInternal(const sp<DisplayDevice>& hw,
+     }
+ 
+     hw->setPowerMode(mode);
+-    if (type >= DisplayDevice::NUM_BUILTIN_DISPLAY_TYPES) {
++    if (type == DisplayDevice::DISPLAY_VIRTUAL) {
+         ALOGW("Trying to set power mode for virtual display");
+         return;
+     }
+@@ -2941,7 +2941,7 @@ void SurfaceFlinger::setPowerMode(const sp<IBinder>& display, int mode) {
+             if (hw == NULL) {
+                 ALOGE("Attempt to set power mode = %d for null display %p",
+                         mMode, mDisplay.get());
+-            } else if (hw->getDisplayType() >= DisplayDevice::DISPLAY_VIRTUAL) {
++            } else if (hw->getDisplayType() == DisplayDevice::DISPLAY_VIRTUAL) {
+                 ALOGW("Attempt to set power mode = %d for virtual display",
+                         mMode);
+             } else {
+-- 
+1.9.1
+
