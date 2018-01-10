@@ -1,0 +1,81 @@
+From 16b299ebbf156445990650cd8f67d45a066b7de0 Mon Sep 17 00:00:00 2001
+From: Paras Nagda <pnagda@codeaurora.org>
+Date: Mon, 20 Nov 2017 12:23:48 +0530
+Subject: [PATCH] stagefright: Add hooks to get custom media xml's location
+
+Add changes to get target specific media xml's path
+
+Change-Id: I2e5d5c3e1ac7b63dce207caefeaff07e459ae380
+---
+ media/libavextensions/stagefright/AVExtensions.h        | 4 ++--
+ media/libavextensions/stagefright/AVUtils.cpp           | 8 ++++----
+ media/libstagefright/xmlparser/MediaCodecsXmlParser.cpp | 6 ++++++
+ 3 files changed, 12 insertions(+), 6 deletions(-)
+
+diff --git a/media/libavextensions/stagefright/AVExtensions.h b/media/libavextensions/stagefright/AVExtensions.h
+index 11e618acac..47716639d6 100644
+--- a/media/libavextensions/stagefright/AVExtensions.h
++++ b/media/libavextensions/stagefright/AVExtensions.h
+@@ -157,8 +157,8 @@ struct AVUtils {
+     virtual void cacheCaptureBuffers(sp<hardware::ICamera> camera, video_encoder encoder);
+     virtual void getHFRParams(bool*, int32_t*, sp<AMessage>);
+     virtual int64_t overwriteTimeOffset(bool, int64_t, int64_t *, int64_t, int32_t);
+-    virtual const char *getCustomCodecsLocation();
+-    virtual const char *getCustomCodecsPerformanceLocation();
++    virtual void  getCustomCodecsLocation(std::string *outPath);
++    virtual void  getCustomCodecsPerformanceLocation(std::string *outPath);
+ 
+     virtual void setIntraPeriod(
+                 int nPFrames, int nBFrames, sp<IOMXNode> mOMXNode);
+diff --git a/media/libavextensions/stagefright/AVUtils.cpp b/media/libavextensions/stagefright/AVUtils.cpp
+index d9f985f4d4..21055a894c 100755
+--- a/media/libavextensions/stagefright/AVUtils.cpp
++++ b/media/libavextensions/stagefright/AVUtils.cpp
+@@ -148,8 +148,8 @@ int64_t AVUtils::overwriteTimeOffset(bool, int64_t inputBufferTimeOffsetUs, int6
+     return inputBufferTimeOffsetUs;
+ }
+ 
+-const char *AVUtils::getCustomCodecsLocation() {
+-    return "/etc/media_codecs.xml";
++void AVUtils::getCustomCodecsLocation(std::string *) {
++    return ;
+ }
+ 
+ void AVUtils::setIntraPeriod(
+@@ -157,8 +157,8 @@ void AVUtils::setIntraPeriod(
+     return;
+ }
+ 
+-const char *AVUtils::getCustomCodecsPerformanceLocation() {
+-    return "/etc/media_codecs_performance.xml";
++void AVUtils::getCustomCodecsPerformanceLocation(std::string *) {
++    return ;
+ }
+ 
+ const char *AVUtils::getComponentRole(bool isEncoder, const char *mime) {
+diff --git a/media/libstagefright/xmlparser/MediaCodecsXmlParser.cpp b/media/libstagefright/xmlparser/MediaCodecsXmlParser.cpp
+index 1f8876752f..df3c2c55d7 100644
+--- a/media/libstagefright/xmlparser/MediaCodecsXmlParser.cpp
++++ b/media/libstagefright/xmlparser/MediaCodecsXmlParser.cpp
+@@ -123,12 +123,18 @@ MediaCodecsXmlParser::MediaCodecsXmlParser(
+     mCodecCounter(0) {
+     std::string path;
+     if (findFileInDirs(searchDirs, mainXmlName, &path)) {
++        if (!strncmp(path.c_str(), "/vendor/etc", strlen("/vendor/etc"))){
++              AVUtils::get()->getCustomCodecsLocation(&path);
++        }
+         parseTopLevelXMLFile(path.c_str(), false);
+     } else {
+         ALOGE("Cannot find %s", mainXmlName);
+         mParsingStatus = NAME_NOT_FOUND;
+     }
+     if (findFileInDirs(searchDirs, performanceXmlName, &path)) {
++        if (!strncmp(path.c_str(), "/vendor/etc", strlen("/vendor/etc"))){
++            AVUtils::get()->getCustomCodecsPerformanceLocation(&path);
++        }
+         parseTopLevelXMLFile(path.c_str(), true);
+     }
+     if (profilingResultsXmlPath != nullptr) {
+-- 
+2.11.0
+
