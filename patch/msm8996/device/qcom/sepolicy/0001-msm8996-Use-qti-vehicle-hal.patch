@@ -1,0 +1,26 @@
+From 07854acdfec1cdcd71e915515974d82a90b38202 Mon Sep 17 00:00:00 2001
+From: Alex Yakavenka <ayakav@codeaurora.org>
+Date: Wed, 13 Sep 2017 12:32:03 -0700
+Subject: [PATCH] msm8996: Use qti vehicle hal
+
+Change-Id: I0c4f01280d7c0bc2f8233a38831df6e3192dbb6b
+---
+ msm8996/file_contexts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/msm8996/file_contexts b/msm8996/file_contexts
+index 00abccf..e8fa6dd 100644
+--- a/msm8996/file_contexts
++++ b/msm8996/file_contexts
+@@ -86,7 +86,7 @@
+ # System files
+ #
+ /(vendor|system/vendor)/bin/seccamd u:object_r:seccamd_exec:s0
+-/(vendor|system/vendor)/bin/hw/android\.hardware\.automotive\.vehicle@2\.0-hal-service          u:object_r:hal_automotive_vehicle_qti_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor.qti.hardware.automotive.vehicle@1.0-service          u:object_r:hal_automotive_vehicle_qti_exec:s0
+ 
+ ###################################
+ # sysfs files
+-- 
+1.9.1
+
