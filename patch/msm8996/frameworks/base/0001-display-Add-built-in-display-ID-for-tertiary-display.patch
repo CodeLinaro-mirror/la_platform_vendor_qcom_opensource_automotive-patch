@@ -1,0 +1,45 @@
+From 10b5fc4947a7bc6fef6d5caadd58efd950333175 Mon Sep 17 00:00:00 2001
+From: Rahul Sharma <sharah@codeaurora.org>
+Date: Mon, 17 Apr 2017 18:18:51 +0530
+Subject: [PATCH] display: Add built in display ID for tertiary display
+
+This change adds the new built in display ID for tertiary display.
+
+Change-Id: I8b19c57411f5bcb64fd5fd7d1a21b6cc6148f23b
+---
+ core/java/android/view/SurfaceControl.java                          | 6 ++++++
+ .../core/java/com/android/server/display/LocalDisplayAdapter.java   | 1 +
+ 2 files changed, 7 insertions(+)
+
+diff --git a/core/java/android/view/SurfaceControl.java b/core/java/android/view/SurfaceControl.java
+index 22329f4..6dc8cd9 100644
+--- a/core/java/android/view/SurfaceControl.java
++++ b/core/java/android/view/SurfaceControl.java
+@@ -245,6 +245,12 @@ public class SurfaceControl {
+      */
+     public static final int BUILT_IN_DISPLAY_ID_HDMI = 1;
+ 
++    /**
++     * Built-in physical display id: Tertiary display.
++     * Use only with {@link SurfaceControl#getBuiltInDisplay(int)}.
++     */
++    public static final int BUILT_IN_DISPLAY_ID_TERTIARY = 3;
++
+     /* Display power modes * /
+ 
+     /**
+diff --git a/services/core/java/com/android/server/display/LocalDisplayAdapter.java b/services/core/java/com/android/server/display/LocalDisplayAdapter.java
+index cdc973b..63629a7 100644
+--- a/services/core/java/com/android/server/display/LocalDisplayAdapter.java
++++ b/services/core/java/com/android/server/display/LocalDisplayAdapter.java
+@@ -59,6 +59,7 @@ final class LocalDisplayAdapter extends DisplayAdapter {
+     private static final int[] BUILT_IN_DISPLAY_IDS_TO_SCAN = new int[] {
+             SurfaceControl.BUILT_IN_DISPLAY_ID_MAIN,
+             SurfaceControl.BUILT_IN_DISPLAY_ID_HDMI,
++            SurfaceControl.BUILT_IN_DISPLAY_ID_TERTIARY,
+     };
+ 
+     private final SparseArray<LocalDisplayDevice> mDevices =
+-- 
+1.9.1
+
