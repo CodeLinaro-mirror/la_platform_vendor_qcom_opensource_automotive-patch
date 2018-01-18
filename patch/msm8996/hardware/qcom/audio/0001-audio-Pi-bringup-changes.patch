@@ -1,0 +1,157 @@
+From 2f0556ee013a766e3f113a54e9126035d2ae1a30 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Mon, 15 Jan 2018 17:04:45 -0800
+Subject: [PATCH] audio: Pi bringup changes
+
+Change-Id: I9439c00085bf915c996047a60a9785d091ac034f
+---
+ hal/Android.mk                         | 9 +++------
+ mm-audio/aenc-aac/qdsp6/Android.mk     | 1 +
+ mm-audio/aenc-amrnb/qdsp6/Android.mk   | 1 +
+ mm-audio/aenc-evrc/qdsp6/Android.mk    | 1 +
+ mm-audio/aenc-qcelp13/qdsp6/Android.mk | 1 +
+ policy_hal/Android.mk                  | 2 ++
+ post_proc/Android.mk                   | 2 ++
+ visualizer/Android.mk                  | 1 +
+ voice_processing/Android.mk            | 2 +-
+ 9 files changed, 13 insertions(+), 7 deletions(-)
+
+diff --git a/hal/Android.mk b/hal/Android.mk
+index 8d7f04e..95207f4 100644
+--- a/hal/Android.mk
++++ b/hal/Android.mk
+@@ -258,16 +258,11 @@ LOCAL_SHARED_LIBRARIES := \
+ 	liblog \
+ 	libcutils \
+ 	libtinyalsa \
++	libtinycompress \
+ 	libaudioroute \
+ 	libdl \
+ 	libexpat
+ 
+-ifeq ($(DEFAULT_PLATFORM_VERSION),OPM1)
+-	LOCAL_SHARED_LIBRARIES += libtinycompress
+-else
+-	LOCAL_SHARED_LIBRARIES += libtinycompress_vendor
+-endif
+-
+ LOCAL_C_INCLUDES += \
+ 	external/tinyalsa/include \
+ 	external/tinycompress/include \
+@@ -328,6 +323,8 @@ LOCAL_MODULE_RELATIVE_PATH := hw
+ 
+ LOCAL_MODULE_TAGS := optional
+ 
++LOCAL_CFLAGS += -Wno-error
++
+ LOCAL_VENDOR_MODULE := true
+ 
+ include $(BUILD_SHARED_LIBRARY)
+diff --git a/mm-audio/aenc-aac/qdsp6/Android.mk b/mm-audio/aenc-aac/qdsp6/Android.mk
+index b48c889..d31ad32 100644
+--- a/mm-audio/aenc-aac/qdsp6/Android.mk
++++ b/mm-audio/aenc-aac/qdsp6/Android.mk
+@@ -15,6 +15,7 @@ libOmxAacEnc-def += -DVERBOSE
+ libOmxAacEnc-def += -D_DEBUG
+ libOmxAacEnc-def += -Wconversion
+ libOmxAacEnc-def += -DAUDIOV2
++libOmxAacEnc-def += -Wno-error
+ 
+ # ---------------------------------------------------------------------------------
+ #             Make the Shared library (libOmxAacEnc)
+diff --git a/mm-audio/aenc-amrnb/qdsp6/Android.mk b/mm-audio/aenc-amrnb/qdsp6/Android.mk
+index 0ea3672..22cd3e2 100644
+--- a/mm-audio/aenc-amrnb/qdsp6/Android.mk
++++ b/mm-audio/aenc-amrnb/qdsp6/Android.mk
+@@ -15,6 +15,7 @@ libOmxAmrEnc-def += -DVERBOSE
+ libOmxAmrEnc-def += -D_DEBUG
+ libOmxAmrEnc-def += -Wconversion
+ libOmxAmrEnc-def += -DAUDIOV2
++libOmxAmrEnc-def += -Wno-error
+ 
+ # ---------------------------------------------------------------------------------
+ #             Make the Shared library (libOmxAmrEnc)
+diff --git a/mm-audio/aenc-evrc/qdsp6/Android.mk b/mm-audio/aenc-evrc/qdsp6/Android.mk
+index f495c56..948071f 100644
+--- a/mm-audio/aenc-evrc/qdsp6/Android.mk
++++ b/mm-audio/aenc-evrc/qdsp6/Android.mk
+@@ -15,6 +15,7 @@ libOmxEvrcEnc-def += -DVERBOSE
+ libOmxEvrcEnc-def += -D_DEBUG
+ libOmxEvrcEnc-def += -Wconversion
+ libOmxEvrcEnc-def += -DAUDIOV2
++libOmxEvrcEnc-def += -Wno-error
+ 
+ # ---------------------------------------------------------------------------------
+ #             Make the Shared library (libOmxEvrcEnc)
+diff --git a/mm-audio/aenc-qcelp13/qdsp6/Android.mk b/mm-audio/aenc-qcelp13/qdsp6/Android.mk
+index 2f4d4be..8fa208e 100644
+--- a/mm-audio/aenc-qcelp13/qdsp6/Android.mk
++++ b/mm-audio/aenc-qcelp13/qdsp6/Android.mk
+@@ -15,6 +15,7 @@ libOmxQcelp13Enc-def += -DVERBOSE
+ libOmxQcelp13Enc-def += -D_DEBUG
+ libOmxQcelp13Enc-def += -Wconversion
+ libOmxQcelp13Enc-def += -DAUDIOV2
++libOmxQcelp13Enc-def += -Wno-error
+ 
+ # ---------------------------------------------------------------------------------
+ #             Make the Shared library (libOmxQcelp13Enc)
+diff --git a/policy_hal/Android.mk b/policy_hal/Android.mk
+index dea21b0..66c7b16 100644
+--- a/policy_hal/Android.mk
++++ b/policy_hal/Android.mk
+@@ -72,6 +72,8 @@ ifeq ($(USE_XML_AUDIO_POLICY_CONF), 1)
+ LOCAL_CFLAGS += -DUSE_XML_AUDIO_POLICY_CONF
+ endif
+ 
++LOCAL_CFLAGS += -Wno-error
++
+ LOCAL_MODULE := libaudiopolicymanager
+ 
+ include $(BUILD_SHARED_LIBRARY)
+diff --git a/post_proc/Android.mk b/post_proc/Android.mk
+index e3056a4..450b9d6 100644
+--- a/post_proc/Android.mk
++++ b/post_proc/Android.mk
+@@ -27,6 +27,7 @@ ifeq ($(strip $(AUDIO_FEATURE_ENABLED_AUDIOSPHERE)),true)
+ endif
+ 
+ LOCAL_CFLAGS+= -O2 -fvisibility=hidden
++LOCAL_CFLAGS+= -Wno-error
+ 
+ ifneq ($(strip $(AUDIO_FEATURE_DISABLED_DTS_EAGLE)),true)
+     LOCAL_CFLAGS += -DDTS_EAGLE
+@@ -93,6 +94,7 @@ LOCAL_SRC_FILES:= \
+         volume_listener.c
+ 
+ LOCAL_CFLAGS+= -O2 -fvisibility=hidden
++LOCAL_CFLAGS+= -Wno-error
+ 
+ LOCAL_SHARED_LIBRARIES := \
+         libcutils \
+diff --git a/visualizer/Android.mk b/visualizer/Android.mk
+index ca4dd3e..682336a 100644
+--- a/visualizer/Android.mk
++++ b/visualizer/Android.mk
+@@ -20,6 +20,7 @@ LOCAL_SRC_FILES:= \
+ 	offload_visualizer.c
+ 
+ LOCAL_CFLAGS+= -O2 -fvisibility=hidden
++LOCAL_CFLAGS+= -Wno-error
+ 
+ LOCAL_SHARED_LIBRARIES := \
+ 	libcutils \
+diff --git a/voice_processing/Android.mk b/voice_processing/Android.mk
+index a5ff764..b4f73f6 100644
+--- a/voice_processing/Android.mk
++++ b/voice_processing/Android.mk
+@@ -20,6 +20,6 @@ LOCAL_SHARED_LIBRARIES := \
+ 
+ LOCAL_SHARED_LIBRARIES += libdl
+ 
+-LOCAL_CFLAGS += -fvisibility=hidden
++LOCAL_CFLAGS += -fvisibility=hidden -Wno-error
+ 
+ include $(BUILD_SHARED_LIBRARY)
+-- 
+1.9.1
+

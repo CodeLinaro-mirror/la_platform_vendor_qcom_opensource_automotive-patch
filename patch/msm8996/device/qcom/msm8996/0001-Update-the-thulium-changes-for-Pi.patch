@@ -1,0 +1,93 @@
+From 755927487910ecf814054059d78d92c673ab44ca Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Tue, 16 Jan 2018 16:39:00 -0800
+Subject: [PATCH] Update the thulium changes for Pi.
+
+Change-Id: I37dcd8c5b48447889c149ad12eb7de9717d42b8c
+---
+ WCNSS_qcom_cfg.ini |  3 ---
+ manifest.xml       |  2 +-
+ msm8996.mk         | 19 ++++++++++---------
+ 3 files changed, 11 insertions(+), 13 deletions(-)
+
+diff --git a/WCNSS_qcom_cfg.ini b/WCNSS_qcom_cfg.ini
+index f0dded1..646d0ee 100644
+--- a/WCNSS_qcom_cfg.ini
++++ b/WCNSS_qcom_cfg.ini
+@@ -471,9 +471,6 @@ TxPower5g=10
+ # Remove Overlap channel restriction
+ gEnableOverLapCh=0
+ 
+-#Enable VHT on 2.4Ghz
+-gEnableVhtFor24GHzBand=1
+-
+ #Enable or Disable 5G early beacon termination
+ gEnable5gEBT=1
+ 
+diff --git a/manifest.xml b/manifest.xml
+index 9e9c7a3..8a5e561 100644
+--- a/manifest.xml
++++ b/manifest.xml
+@@ -244,7 +244,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+     <hal format="hidl">
+         <name>android.hardware.health</name>
+         <transport>hwbinder</transport>
+-        <version>1.0</version>
++        <version>2.0</version>
+         <interface>
+             <name>IHealth</name>
+             <instance>default</instance>
+diff --git a/msm8996.mk b/msm8996.mk
+index adf8b10..538ec6d 100644
+--- a/msm8996.mk
++++ b/msm8996.mk
+@@ -23,7 +23,7 @@ ifeq ($(ENABLE_VENDOR_IMAGE), true)
+ #TARGET_USES_QTIC := false
+ endif
+ 
+-BOARD_HAVE_QCOM_FM := true
++BOARD_HAVE_QCOM_FM := false
+ TARGET_USES_NQ_NFC := false # bring-up hack
+ BOARD_FRP_PARTITION_NAME :=frp
+ 
+@@ -88,18 +88,19 @@ PRODUCT_DEVICE := msm8996
+ PRODUCT_BRAND := Android
+ PRODUCT_MODEL := MSM8996 for arm64
+ 
+-PRODUCT_BOOT_JARS += tcmiface
+-PRODUCT_BOOT_JARS += telephony-ext
++#PRODUCT_BOOT_JARS += tcmiface
++#PRODUCT_BOOT_JARS += telephony-ext
+ 
+ PRODUCT_PACKAGES += telephony-ext
+ 
+ ifneq ($(strip $(QCPATH)),)
++#Android oem shutdown hook
+ PRODUCT_BOOT_JARS += oem-services
+ endif
+ 
+-ifeq ($(strip $(BOARD_HAVE_QCOM_FM)),true)
+-PRODUCT_BOOT_JARS += qcom.fmradio
+-endif #BOARD_HAVE_QCOM_FM
++#ifeq ($(strip $(BOARD_HAVE_QCOM_FM)),true)
++#PRODUCT_BOOT_JARS += qcom.fmradio
++#endif #BOARD_HAVE_QCOM_FM
+ 
+ DEVICE_MANIFEST_FILE := device/qcom/msm8996/manifest.xml
+ DEVICE_MATRIX_FILE   := device/qcom/common/compatibility_matrix.xml
+@@ -249,9 +250,9 @@ PRODUCT_COPY_FILES += \
+ device/qcom/msm8996/powerhint.xml:system/etc/powerhint.xml
+ 
+ #Healthd packages
+-PRODUCT_PACKAGES += android.hardware.health@1.0-impl \
+-                   android.hardware.health@1.0-convert \
+-                   android.hardware.health@1.0-service \
++PRODUCT_PACKAGES += android.hardware.health@2.0-impl \
++                   android.hardware.health@2.0-convert \
++                   android.hardware.health@2.0-service \
+                    libhealthd.msm
+ 
+ PRODUCT_PACKAGES += android.hardware.automotive.vehicle@2.0-hal-service
+-- 
+1.9.1
+

@@ -1,0 +1,27 @@
+From c967237b4e673f2ad665308900fac92aaf559538 Mon Sep 17 00:00:00 2001
+From: Roopesh Rajashekharaiah Nataraja <roopeshr@codeaurora.org>
+Date: Wed, 10 Jan 2018 18:00:05 -0800
+Subject: [PATCH] Create macros for sa_handler and sa_sigaction.
+
+Change-Id: Icc5ecb6e979e5c829f2904a920795becb6b18cbc
+---
+ libc/include/signal.h | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/libc/include/signal.h b/libc/include/signal.h
+index d9c9ee2..b1aeb4e 100644
+--- a/libc/include/signal.h
++++ b/libc/include/signal.h
+@@ -115,6 +115,9 @@ struct sigaction {
+   void (*sa_restorer)(void);
+ };
+ 
++#define sa_handler      _u._sa_handler
++#define sa_sigaction    _u._sa_sigaction
++
+ #endif
+ 
+ int sigaction(int __signal, const struct sigaction* __new_action, struct sigaction* __old_action);
+-- 
+1.9.1
+
