@@ -1,16 +1,18 @@
-From 20f333407992f6d5946cf59317eaaa0574fe181b Mon Sep 17 00:00:00 2001
+From 2898a837cce0ce8f100a464845c59af8aa2d28e6 Mon Sep 17 00:00:00 2001
 From: Vijaykumar Badiger <vbadig@codeaurora.org>
-Date: Mon, 15 Jan 2018 16:48:53 -0800
-Subject: [PATCH] wlan: fix Pi compilation error
+Date: Thu, 25 Jan 2018 12:27:51 -0800
+Subject: [PATCH] Wifi-Hal: Modify range measurements from cm to mm
 
-Change-Id: I11271a0d0e145b5f13c91bfaa9264988245e9495
+Ref gerrits-2160635 2160635
+
+Change-Id: I842a594a18d7b18744715caf0d44e6582b02f262
 ---
  qcwcn/wifi_hal/nan_ind.cpp |  2 +-
  qcwcn/wifi_hal/nan_req.cpp | 20 ++++++++++----------
  2 files changed, 11 insertions(+), 11 deletions(-)
 
 diff --git a/qcwcn/wifi_hal/nan_ind.cpp b/qcwcn/wifi_hal/nan_ind.cpp
-index 2f3d0e6..0acc65f 100644
+index 2f3d0e6..ced8353 100644
 --- a/qcwcn/wifi_hal/nan_ind.cpp
 +++ b/qcwcn/wifi_hal/nan_ind.cpp
 @@ -1210,7 +1210,7 @@ int NanCommand::getNanRangeReportInd(NanRangeReportInd *event)
@@ -18,12 +20,12 @@ index 2f3d0e6..0acc65f 100644
              }
              memcpy(&range_params, outputTlv.value, outputTlv.length);
 -            event->range_measurement_cm = range_params.range_measurement;
-+            event->range_measurement_mm = range_params.range_measurement * 10;
++            event->range_measurement_mm = range_params.range_measurement;
              event->publish_id = range_params.publish_id;
  //          event->event_type = range_params.event_type;
              break;
 diff --git a/qcwcn/wifi_hal/nan_req.cpp b/qcwcn/wifi_hal/nan_req.cpp
-index 53287b3..78acbd6 100644
+index 53287b3..e8868c2 100644
 --- a/qcwcn/wifi_hal/nan_req.cpp
 +++ b/qcwcn/wifi_hal/nan_req.cpp
 @@ -584,7 +584,7 @@ int NanCommand::putNanPublish(transaction_id id, const NanPublishRequest *pReq)
@@ -42,7 +44,7 @@ index 53287b3..78acbd6 100644
 -        pReq->ranging_cfg.distance_ingress_cm ||
 -        pReq->ranging_cfg.distance_ingress_cm) {
 +        pReq->ranging_cfg.distance_ingress_mm ||
-+        pReq->ranging_cfg.distance_ingress_mm) {
++        pReq->ranging_cfg.distance_egress_mm) {
          NanFWRangeConfigParams pNanFWRangingCfg;
  
          memset(&pNanFWRangingCfg, 0, sizeof(NanFWRangeConfigParams));
@@ -51,11 +53,11 @@ index 53287b3..78acbd6 100644
          if (pReq->ranging_cfg.config_ranging_indications & NAN_RANGING_INDICATE_INGRESS_MET_MASK)
              pNanFWRangingCfg.geo_fence_threshold.inner_threshold =
 -                                        pReq->ranging_cfg.distance_ingress_cm;
-+                                        pReq->ranging_cfg.distance_ingress_mm / 10;
++                                        pReq->ranging_cfg.distance_ingress_mm;
          if (pReq->ranging_cfg.config_ranging_indications & NAN_RANGING_INDICATE_EGRESS_MET_MASK)
              pNanFWRangingCfg.geo_fence_threshold.outer_threshold =
 -                                       pReq->ranging_cfg.distance_egress_cm;
-+                                       pReq->ranging_cfg.distance_egress_mm / 10;
++                                       pReq->ranging_cfg.distance_egress_mm;
          tlvs = addTlv(NAN_TLV_TYPE_NAN_RANGING_CFG, sizeof(NanFWRangeConfigParams),
                                                      (const u8*)&pNanFWRangingCfg, tlvs);
      }
@@ -75,7 +77,7 @@ index 53287b3..78acbd6 100644
 -    if (pReq->ranging_cfg.ranging_interval_msec || pReq->ranging_cfg.config_ranging_indications || pReq->ranging_cfg.distance_ingress_cm
 -        || pReq->ranging_cfg.distance_ingress_cm) {
 +    if (pReq->ranging_cfg.ranging_interval_msec || pReq->ranging_cfg.config_ranging_indications || pReq->ranging_cfg.distance_ingress_mm
-+        || pReq->ranging_cfg.distance_ingress_mm) {
++        || pReq->ranging_cfg.distance_egress_mm) {
          NanFWRangeConfigParams pNanFWRangingCfg;
          memset(&pNanFWRangingCfg, 0, sizeof(NanFWRangeConfigParams));
          pNanFWRangingCfg.range_interval =
@@ -84,11 +86,11 @@ index 53287b3..78acbd6 100644
          if (pReq->ranging_cfg.config_ranging_indications & NAN_RANGING_INDICATE_INGRESS_MET_MASK)
              pNanFWRangingCfg.geo_fence_threshold.inner_threshold =
 -                                        pReq->ranging_cfg.distance_ingress_cm;
-+                                        pReq->ranging_cfg.distance_ingress_mm / 10;
++                                        pReq->ranging_cfg.distance_ingress_mm;
          if (pReq->ranging_cfg.config_ranging_indications & NAN_RANGING_INDICATE_EGRESS_MET_MASK)
              pNanFWRangingCfg.geo_fence_threshold.outer_threshold =
 -                                       pReq->ranging_cfg.distance_egress_cm;
-+                                       pReq->ranging_cfg.distance_egress_mm / 10;
++                                       pReq->ranging_cfg.distance_egress_mm;
          tlvs = addTlv(NAN_TLV_TYPE_NAN_RANGING_CFG, sizeof(NanFWRangeConfigParams),
                                                      (const u8*)&pNanFWRangingCfg, tlvs);
      }
