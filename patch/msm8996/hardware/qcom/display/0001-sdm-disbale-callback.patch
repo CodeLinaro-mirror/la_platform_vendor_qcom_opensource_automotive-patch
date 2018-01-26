@@ -1,0 +1,54 @@
+From 5230366ed5b9a5647243faa8f11d13bfac43650c Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Mon, 15 Jan 2018 16:42:23 -0800
+Subject: [PATCH] sdm: disbale callback
+
+Change-Id: I4e7fd7808e8feecf01de024a77e62bc7fc1d62d6
+---
+ sdm/libs/hwc2/hwc_layers.h    | 2 +-
+ sdm/libs/hwc2/hwc_session.cpp | 6 +++---
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/sdm/libs/hwc2/hwc_layers.h b/sdm/libs/hwc2/hwc_layers.h
+index bc3d84d..5300ea4 100644
+--- a/sdm/libs/hwc2/hwc_layers.h
++++ b/sdm/libs/hwc2/hwc_layers.h
+@@ -114,7 +114,7 @@ class HWCLayer {
+ };
+ 
+ struct SortLayersByZ {
+-  bool operator()(const HWCLayer *lhs, const HWCLayer *rhs) {
++  bool operator()(const HWCLayer *lhs, const HWCLayer *rhs) const {
+     return lhs->GetZ() < rhs->GetZ();
+   }
+ };
+diff --git a/sdm/libs/hwc2/hwc_session.cpp b/sdm/libs/hwc2/hwc_session.cpp
+index 317ff4d..ed0745d 100644
+--- a/sdm/libs/hwc2/hwc_session.cpp
++++ b/sdm/libs/hwc2/hwc_session.cpp
+@@ -659,7 +659,7 @@ int32_t HWCSession::SetPowerMode(hwc2_device_t *device, hwc2_display_t display,
+   auto mode = static_cast<HWC2::PowerMode>(int_mode);
+   int32_t ret;
+   static int32_t notify = 1;
+-  HWCSession *hwc_session = static_cast<HWCSession *>(device);
++  //HWCSession *hwc_session = static_cast<HWCSession *>(device);
+ 
+   SCOPE_LOCK(locker_);
+   ret = CallDisplayFunction(device, display, &HWCDisplay::SetPowerMode, mode);
+@@ -669,11 +669,11 @@ int32_t HWCSession::SetPowerMode(hwc2_device_t *device, hwc2_display_t display,
+   if(display == kFirst && notify == 1) {
+      notify = 0;
+      DLOGE("Notify SurfaceFlinger for display kSecondary\n");
+-     hwc_session->callbacks_.Hotplug(kSecondary, HWC2::Connection::Connected);
++    // hwc_session->callbacks_.Hotplug(kSecondary, HWC2::Connection::Connected);
+ 
+ #ifdef ENABLE_THREE_DISPLAYS
+      DLOGE("Notify SurfaceFlinger for display kTertiary\n");
+-     hwc_session->callbacks_.Hotplug(kTertiary, HWC2::Connection::Connected);
++     //hwc_session->callbacks_.Hotplug(kTertiary, HWC2::Connection::Connected);
+ #endif
+   }
+   return ret;
+-- 
+1.9.1
+

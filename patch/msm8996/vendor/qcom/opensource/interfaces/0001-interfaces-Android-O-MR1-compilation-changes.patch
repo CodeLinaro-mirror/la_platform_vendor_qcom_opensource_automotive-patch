@@ -1,0 +1,85 @@
+From bda60816be18717b1df1630d6938a7ff053c7b64 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Wed, 6 Sep 2017 15:51:39 -0700
+Subject: [PATCH] interfaces: Android O-MR1 compilation changes
+
+In O-MR1 the hidl.base is now part of the hidl.transport
+hence removing it.
+
+Change-Id: I575c92afea150a71fabcd300dc7891e6fc1f4056
+---
+ camera/device/1.0/Android.bp  | 4 ----
+ display/config/1.0/Android.bp | 4 ----
+ 2 files changed, 8 deletions(-)
+
+diff --git a/camera/device/1.0/Android.bp b/camera/device/1.0/Android.bp
+index 087cf7c..38b2111 100644
+--- a/camera/device/1.0/Android.bp
++++ b/camera/device/1.0/Android.bp
+@@ -54,7 +54,6 @@ cc_library_shared {
+         "libutils",
+         "libcutils",
+         "android.hardware.camera.device@1.0",
+-        "android.hidl.base@1.0",
+     ],
+     export_shared_lib_headers: [
+         "libhidlbase",
+@@ -62,7 +61,6 @@ cc_library_shared {
+         "libhwbinder",
+         "libutils",
+         "android.hardware.camera.device@1.0",
+-        "android.hidl.base@1.0",
+     ],
+ }
+ 
+@@ -81,7 +79,6 @@ cc_library_shared {
+         "libutils",
+         "libcutils",
+         "android.hardware.camera.device@1.0",
+-        "android.hidl.base@1.0",
+     ],
+     export_shared_lib_headers: [
+         "libhidlbase",
+@@ -89,6 +86,5 @@ cc_library_shared {
+         "libhwbinder",
+         "libutils",
+         "android.hardware.camera.device@1.0",
+-        "android.hidl.base@1.0",
+     ],
+ }
+diff --git a/display/config/1.0/Android.bp b/display/config/1.0/Android.bp
+index a74bb0d..d657651 100644
+--- a/display/config/1.0/Android.bp
++++ b/display/config/1.0/Android.bp
+@@ -49,14 +49,12 @@ cc_library_shared {
+         "liblog",
+         "libutils",
+         "libcutils",
+-        "android.hidl.base@1.0",
+     ],
+     export_shared_lib_headers: [
+         "libhidlbase",
+         "libhidltransport",
+         "libhwbinder",
+         "libutils",
+-        "android.hidl.base@1.0",
+     ],
+ }
+ 
+@@ -74,13 +72,11 @@ cc_library_shared {
+         "liblog",
+         "libutils",
+         "libcutils",
+-        "android.hidl.base@1.0",
+     ],
+     export_shared_lib_headers: [
+         "libhidlbase",
+         "libhidltransport",
+         "libhwbinder",
+         "libutils",
+-        "android.hidl.base@1.0",
+     ],
+ }
+-- 
+1.9.1
+

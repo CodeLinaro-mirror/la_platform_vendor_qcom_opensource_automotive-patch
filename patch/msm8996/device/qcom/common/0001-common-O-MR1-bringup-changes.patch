@@ -1,0 +1,57 @@
+From f63ce259375f6116df391568f4f1a9042594abd8 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Wed, 6 Sep 2017 14:57:44 -0700
+Subject: [PATCH] common: O-MR1 bringup changes
+
+Fix compilation on O-MR1.
+
+Change-Id: I79ee2948da828b4fa599657de712d1298d491dfe
+---
+ base.mk                                                       | 5 +++++
+ device/overlay/frameworks/base/core/res/res/values/config.xml | 2 +-
+ vndk/vndk-sp-libs.mk                                          | 1 -
+ 3 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/base.mk b/base.mk
+index 1360453..9c1bd3a 100644
+--- a/base.mk
++++ b/base.mk
+@@ -1035,6 +1035,11 @@ PRODUCT_DEFAULT_PROPERTY_OVERRIDES+= \
+     ro.adb.secure=1
+ endif
+ 
++#Camera QC extends API
++#ifeq ($(strip $(TARGET_USES_QTIC_EXTENSION)),true)
++#PRODUCT_BOOT_JARS += com.qualcomm.qti.camera
++#endif
++
+ # Preloading QPerformance jar to ensure faster perflocks in Boost Framework
+ PRODUCT_BOOT_JARS += QPerformance
+ 
+diff --git a/device/overlay/frameworks/base/core/res/res/values/config.xml b/device/overlay/frameworks/base/core/res/res/values/config.xml
+index 6817cbc..c26f39f 100644
+--- a/device/overlay/frameworks/base/core/res/res/values/config.xml
++++ b/device/overlay/frameworks/base/core/res/res/values/config.xml
+@@ -291,6 +291,6 @@
+     <string name="config_persistentDataPackageName" translatable="false">com.google.android.gms</string>
+ 
+     <!--  Define optional package verifier name -->
+-    <string name="config_optionalPackageVerifierName" translatable="false">seemp.service</string>
++    <!-- <string name="config_optionalPackageVerifierName" translatable="false">seemp.service</string> -->
+ 
+ </resources>
+diff --git a/vndk/vndk-sp-libs.mk b/vndk/vndk-sp-libs.mk
+index 19345bb..2e1c2bb 100644
+--- a/vndk/vndk-sp-libs.mk
++++ b/vndk/vndk-sp-libs.mk
+@@ -3,7 +3,6 @@ VNDK_SP_LIBRARIES := \
+     android.hardware.graphics.mapper@2.0 \
+     android.hardware.graphics.common@1.0 \
+     android.hardware.renderscript@1.0 \
+-    android.hidl.base@1.0 \
+     android.hidl.memory@1.0 \
+     libRSCpuRef \
+     libRSDriver \
+-- 
+1.9.1
+

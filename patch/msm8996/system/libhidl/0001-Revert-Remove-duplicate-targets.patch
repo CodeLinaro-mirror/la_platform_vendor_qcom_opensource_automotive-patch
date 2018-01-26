@@ -1,0 +1,74 @@
+From 38a34e60e01fce1949a1c13d16907472b9ffa25a Mon Sep 17 00:00:00 2001
+From: Roopesh Rajashekharaiah Nataraja <roopeshr@codeaurora.org>
+Date: Mon, 11 Dec 2017 17:15:11 -0800
+Subject: [PATCH] Revert "Remove duplicate targets."
+
+This reverts commit 4f4c5a6450d23be03234069a4cf8fe2cd23a0965.
+
+Change-Id: Idcc149a6d21f16535e03fdf6e0d04ff7d3c59fd4
+---
+ transport/base/1.0/Android.bp    | 21 +++++++++++++++++++++
+ transport/manager/1.0/Android.bp | 21 +++++++++++++++++++++
+ 2 files changed, 42 insertions(+)
+
+diff --git a/transport/base/1.0/Android.bp b/transport/base/1.0/Android.bp
+index bd2ae49..8d8e38d 100644
+--- a/transport/base/1.0/Android.bp
++++ b/transport/base/1.0/Android.bp
+@@ -17,3 +17,24 @@ hidl_interface {
+     gen_java: true,
+ }
+ 
++cc_library_shared {
++    name: "android.hidl.base@1.0",
++    generated_sources: ["android.hidl.base@1.0_genc++"],
++    generated_headers: ["android.hidl.base@1.0_genc++_headers"],
++    export_generated_headers: ["android.hidl.base@1.0_genc++_headers"],
++    vendor_available: true,
++    shared_libs: [
++        "libhidlbase",
++        "libhidltransport",
++        "libhwbinder",
++        "liblog",
++        "libutils",
++        "libcutils",
++    ],
++    export_shared_lib_headers: [
++        "libhidlbase",
++        "libhidltransport",
++        "libhwbinder",
++        "libutils",
++    ],
++}
+diff --git a/transport/manager/1.0/Android.bp b/transport/manager/1.0/Android.bp
+index e4a120b..59abc13 100644
+--- a/transport/manager/1.0/Android.bp
++++ b/transport/manager/1.0/Android.bp
+@@ -17,3 +17,24 @@ hidl_interface {
+     gen_java: true,
+ }
+ 
++cc_library_shared {
++    name: "android.hidl.manager@1.0",
++    generated_sources: ["android.hidl.manager@1.0_genc++"],
++    generated_headers: ["android.hidl.manager@1.0_genc++_headers"],
++    export_generated_headers: ["android.hidl.manager@1.0_genc++_headers"],
++    vendor_available: true,
++    shared_libs: [
++        "libhidlbase",
++        "libhidltransport",
++        "libhwbinder",
++        "liblog",
++        "libutils",
++        "libcutils",
++    ],
++    export_shared_lib_headers: [
++        "libhidlbase",
++        "libhidltransport",
++        "libhwbinder",
++        "libutils",
++    ],
++}
+-- 
+1.9.1
+

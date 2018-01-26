@@ -1,0 +1,29 @@
+From edae41881e5af87956388cb9c61bd5096c09cbff Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Mon, 15 Jan 2018 16:50:14 -0800
+Subject: [PATCH] sensors: Fix compilation issue
+
+Change-Id: I51ae500dae5486b6869b543b879afedf463ae7e1
+---
+ Android.mk | 2 ++
+ 1 file changed, 2 insertions(+)
+ mode change 100755 => 100644 Android.mk
+
+diff --git a/Android.mk b/Android.mk
+old mode 100755
+new mode 100644
+index 4c943cf..24cc7c3
+--- a/Android.mk
++++ b/Android.mk
+@@ -55,6 +55,8 @@ LOCAL_CFLAGS := -pthread\
+ 
+ LOCAL_CPPFLAGS := -pthread\
+ 
++LOCAL_CFLAGS += -Wno-error
++
+ LOCAL_LDLIBS += -lm -llog -lutils
+ #LOCAL_SHARED_LIBRARIES := libm
+ #LOCAL_LDFLAGS :=
+-- 
+1.9.1
+

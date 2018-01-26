@@ -1,0 +1,39 @@
+From cf64f67244c1d24a06babc02dd0ee0f96f8aa845 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Mon, 15 Jan 2018 16:52:08 -0800
+Subject: [PATCH] media: fix compiler enforcement errors
+
+Change-Id: I448655bdf24d6fe97eb7d244e6d44690b9738ae0
+---
+ hypv-intercept/Android.mk | 2 ++
+ mm-core/Android.mk        | 1 +
+ 2 files changed, 3 insertions(+)
+
+diff --git a/hypv-intercept/Android.mk b/hypv-intercept/Android.mk
+index 00f066d..75c2e83 100644
+--- a/hypv-intercept/Android.mk
++++ b/hypv-intercept/Android.mk
+@@ -10,6 +10,8 @@ LOCAL_SHARED_LIBRARIES := liblog libdl
+ 
+ LOCAL_MODULE_TAGS := optional
+ 
++LOCAL_CFLAGS += -Wno-error -Wno-unused-variable
++
+ LOCAL_MODULE := libhypv_intercept
+ 
+ LOCAL_MODULE_PATH_32      := $(TARGET_OUT_VENDOR)/lib
+diff --git a/mm-core/Android.mk b/mm-core/Android.mk
+index faaa649..bfc419e 100644
+--- a/mm-core/Android.mk
++++ b/mm-core/Android.mk
+@@ -7,6 +7,7 @@ OMXCORE_CFLAGS := -g -O3 -DVERBOSE
+ OMXCORE_CFLAGS += -O0 -fno-inline -fno-short-enums
+ OMXCORE_CFLAGS += -D_ANDROID_
+ OMXCORE_CFLAGS += -U_ENABLE_QC_MSG_LOG_
++OMXCORE_CFLAGS += -Wno-error
+ 
+ #===============================================================================
+ #             Figure out the targets
+-- 
+1.9.1
+

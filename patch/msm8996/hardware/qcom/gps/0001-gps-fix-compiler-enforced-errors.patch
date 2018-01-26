@@ -1,0 +1,119 @@
+From 1436505a0fc8c2cba5e3b1c4327cfd62853d5a74 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Mon, 15 Jan 2018 16:54:01 -0800
+Subject: [PATCH] gps: fix compiler enforced errors
+
+Change-Id: I144d282247572a1aa8d7eefeba418f1a14a19b97
+---
+ android/Android.mk                                      | 3 +++
+ core/Android.mk                                         | 3 ++-
+ gnss/Android.mk                                         | 3 ++-
+ location/Android.mk                                     | 3 ++-
+ utils/Android.mk                                        | 3 ++-
+ utils/platform_lib_abstractions/loc_pla/src/Android.mk  | 3 ++-
+ utils/platform_lib_abstractions/loc_stub/src/Android.mk | 4 ++--
+ 7 files changed, 15 insertions(+), 7 deletions(-)
+
+diff --git a/android/Android.mk b/android/Android.mk
+index 03ea1f3..cdcd430 100644
+--- a/android/Android.mk
++++ b/android/Android.mk
+@@ -46,7 +46,10 @@ LOCAL_SHARED_LIBRARIES += \
+     libloc_pla \
+     liblocation_api \
+ 
++LOCAL_CFLAGS += -Wno-error
++
+ LOCAL_CFLAGS += $(GNSS_CFLAGS)
++
+ include $(BUILD_SHARED_LIBRARY)
+ 
+ BUILD_GNSS_HIDL_SERVICE := true
+diff --git a/core/Android.mk b/core/Android.mk
+index dba0b0a..67318da 100644
+--- a/core/Android.mk
++++ b/core/Android.mk
+@@ -40,7 +40,8 @@ LOCAL_SRC_FILES += \
+ 
+ LOCAL_CFLAGS += \
+      -fno-short-enums \
+-     -D_ANDROID_
++     -D_ANDROID_ \
++     -Wno-error \
+ 
+ LOCAL_C_INCLUDES:= \
+     $(LOCAL_PATH)/data-items \
+diff --git a/gnss/Android.mk b/gnss/Android.mk
+index 4d738bd..f4487b4 100644
+--- a/gnss/Android.mk
++++ b/gnss/Android.mk
+@@ -25,7 +25,8 @@ LOCAL_SRC_FILES += \
+     XtraSystemStatusObserver.cpp
+ 
+ LOCAL_CFLAGS += \
+-     -fno-short-enums \
++    -fno-short-enums \
++    -Wno-error \
+ 
+ ifeq ($(TARGET_BUILD_VARIANT),user)
+    LOCAL_CFLAGS += -DTARGET_BUILD_VARIANT_USER
+diff --git a/location/Android.mk b/location/Android.mk
+index 6ac8e36..cfe3447 100644
+--- a/location/Android.mk
++++ b/location/Android.mk
+@@ -22,7 +22,8 @@ LOCAL_SRC_FILES += \
+     LocationAPIClientBase.cpp
+ 
+ LOCAL_CFLAGS += \
+-     -fno-short-enums
++    -fno-short-enums \
++    -Wno-error \
+ 
+ LOCAL_HEADER_LIBRARIES := \
+     libloc_pla_headers \
+diff --git a/utils/Android.mk b/utils/Android.mk
+index 3f3b83a..637f154 100644
+--- a/utils/Android.mk
++++ b/utils/Android.mk
+@@ -31,7 +31,8 @@ LOCAL_SRC_FILES += \
+ # Flag -std=c++11 is not accepted by compiler when LOCAL_CLANG is set to true
+ LOCAL_CFLAGS += \
+      -fno-short-enums \
+-     -D_ANDROID_
++     -D_ANDROID_ \
++     -Wno-error \
+ 
+ ifeq ($(TARGET_BUILD_VARIANT),user)
+    LOCAL_CFLAGS += -DTARGET_BUILD_VARIANT_USER
+diff --git a/utils/platform_lib_abstractions/loc_pla/src/Android.mk b/utils/platform_lib_abstractions/loc_pla/src/Android.mk
+index ab13717..8af2c5e 100644
+--- a/utils/platform_lib_abstractions/loc_pla/src/Android.mk
++++ b/utils/platform_lib_abstractions/loc_pla/src/Android.mk
+@@ -41,7 +41,8 @@ LOCAL_SRC_FILES += \
+ LOCAL_CFLAGS += \
+      -fno-short-enums \
+      -D_ANDROID_ \
+-     -std=c++11
++     -std=c++11 \
++     -Wno-error \
+ 
+ ## Includes
+ LOCAL_C_INCLUDES:= \
+diff --git a/utils/platform_lib_abstractions/loc_stub/src/Android.mk b/utils/platform_lib_abstractions/loc_stub/src/Android.mk
+index 08697cb..b1553df 100644
+--- a/utils/platform_lib_abstractions/loc_stub/src/Android.mk
++++ b/utils/platform_lib_abstractions/loc_stub/src/Android.mk
+@@ -22,8 +22,8 @@ LOCAL_SRC_FILES += \
+ LOCAL_CFLAGS += \
+      -fno-short-enums \
+      -D_ANDROID_ \
+-     -std=c++11
+-
++     -std=c++11 \
++     -Wno-error \
+ 
+ LOCAL_LDFLAGS += -Wl,--export-dynamic
+ 
+-- 
+1.9.1
+

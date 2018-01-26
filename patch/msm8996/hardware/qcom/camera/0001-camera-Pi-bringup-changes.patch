@@ -1,0 +1,23 @@
+From f0a4d44b66cacb2b432f0707f9e04678b2fd6523 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Mon, 15 Jan 2018 16:56:48 -0800
+Subject: [PATCH] camera: Pi bringup changes
+
+Change-Id: I50f0f18961bb64ad8022f13803584f93baece9e0
+---
+ QCamera2/stack/Android.mk | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/QCamera2/stack/Android.mk b/QCamera2/stack/Android.mk
+index a357417..164cb1a 100644
+--- a/QCamera2/stack/Android.mk
++++ b/QCamera2/stack/Android.mk
+@@ -2,4 +2,4 @@ LOCAL_PATH:= $(call my-dir)
+ include $(LOCAL_PATH)/mm-camera-interface/Android.mk
+ include $(LOCAL_PATH)/mm-jpeg-interface/Android.mk
+ include $(LOCAL_PATH)/mm-jpeg-interface/test/Android.mk
+-include $(LOCAL_PATH)/mm-camera-test/Android.mk
++#include $(LOCAL_PATH)/mm-camera-test/Android.mk
+-- 
+1.9.1
+

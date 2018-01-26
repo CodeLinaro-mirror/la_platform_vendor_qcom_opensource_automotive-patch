@@ -1,0 +1,26 @@
+From 5cce4c8e4394ff87efb0752b6d04dfaa9ecbe03d Mon Sep 17 00:00:00 2001
+From: Roopesh Rajashekharaiah Nataraja <roopeshr@codeaurora.org>
+Date: Wed, 1 Feb 2017 15:31:14 -0800
+Subject: [PATCH] wpa_supplicant: Local copy of header files
+
+Change-Id: Iecd2320fb2cbabec71552c62b2135a1e8e6af431
+---
+ wpa_supplicant/Android.mk | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/wpa_supplicant/Android.mk b/wpa_supplicant/Android.mk
+index af64d24..e2389aa 100644
+--- a/wpa_supplicant/Android.mk
++++ b/wpa_supplicant/Android.mk
+@@ -1760,6 +1760,8 @@ LOCAL_SRC_FILES = src/common/wpa_ctrl.c src/utils/os_$(CONFIG_OS).c
+ LOCAL_C_INCLUDES = $(INCLUDES)
+ LOCAL_SHARED_LIBRARIES := libcutils liblog
+ LOCAL_EXPORT_C_INCLUDE_DIRS := $(LOCAL_PATH)/wpa_client_include $(LOCAL_PATH)/wpa_client_include/libwpa_client
++LOCAL_COPY_HEADERS_TO := libwpa_client
++LOCAL_COPY_HEADERS := src/common/wpa_ctrl.h
+ include $(BUILD_SHARED_LIBRARY)
+ 
+ ifeq ($(WPA_SUPPLICANT_USE_HIDL), y)
+-- 
+1.9.1
+

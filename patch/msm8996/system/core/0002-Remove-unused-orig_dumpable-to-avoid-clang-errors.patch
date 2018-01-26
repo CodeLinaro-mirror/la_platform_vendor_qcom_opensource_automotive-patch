@@ -1,0 +1,25 @@
+From 42662844be2e26069d43e6ebf09923244c7b7054 Mon Sep 17 00:00:00 2001
+From: Roopesh Rajashekharaiah Nataraja <roopeshr@codeaurora.org>
+Date: Tue, 12 Dec 2017 18:42:13 -0800
+Subject: [PATCH 2/3] Remove unused 'orig_dumpable' to avoid clang errors.
+
+Change-Id: Ib35c9f3054249b899bb21a349eac71d7559bc0d8
+---
+ debuggerd/handler/debuggerd_handler.cpp | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/debuggerd/handler/debuggerd_handler.cpp b/debuggerd/handler/debuggerd_handler.cpp
+index 45b100e..d49dd2b 100644
+--- a/debuggerd/handler/debuggerd_handler.cpp
++++ b/debuggerd/handler/debuggerd_handler.cpp
+@@ -495,7 +495,6 @@ static void debuggerd_signal_handler(int signal_number, siginfo_t* info, void* c
+   };
+ 
+   // Set PR_SET_DUMPABLE to 1, so that crash_dump can ptrace us.
+-  int orig_dumpable = prctl(PR_GET_DUMPABLE);
+   if (prctl(PR_SET_DUMPABLE, 1) != 0) {
+     fatal_errno("failed to set dumpable");
+   }
+-- 
+1.9.1
+
