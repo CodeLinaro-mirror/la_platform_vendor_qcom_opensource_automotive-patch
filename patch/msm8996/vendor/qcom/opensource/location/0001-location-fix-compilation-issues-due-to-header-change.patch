@@ -1,0 +1,43 @@
+From ed1601ef02ad1cc986a3e42b61b528c58d707b6f Mon Sep 17 00:00:00 2001
+From: Srinivas Rao Narne <snarne@codeaurora.org>
+Date: Wed, 24 Jan 2018 19:28:55 -0800
+Subject: [PATCH] location: fix compilation issues due to header changes
+
+CRs-fixed: 2179189
+Change-Id: I8048170ecd2aa2a7aedfd24a48d6ff18832a235e
+---
+ loc_api/ds_api/Android.mk  | 4 +++-
+ loc_api/ds_api/ds_client.c | 2 ++
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/loc_api/ds_api/Android.mk b/loc_api/ds_api/Android.mk
+index 7fe6a2e..628773c 100644
+--- a/loc_api/ds_api/Android.mk
++++ b/loc_api/ds_api/Android.mk
+@@ -31,7 +31,9 @@ LOCAL_LDFLAGS += -Wl,--export-dynamic
+ LOCAL_C_INCLUDES := \
+     $(TARGET_OUT_HEADERS)/qmi-framework/inc \
+     $(TARGET_OUT_HEADERS)/qmi/inc \
+-    $(TARGET_OUT_HEADERS)/data/inc
++    $(TARGET_OUT_HEADERS)/data/inc \
++    $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include
++LOCAL_ADDITIONAL_DEPENDENCIES := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
+ LOCAL_HEADER_LIBRARIES := \
+     libgps.utils_headers \
+     libloc_pla_headers
+diff --git a/loc_api/ds_api/ds_client.c b/loc_api/ds_api/ds_client.c
+index c2c2a75..e82448c 100644
+--- a/loc_api/ds_api/ds_client.c
++++ b/loc_api/ds_api/ds_client.c
+@@ -46,6 +46,8 @@
+ #include <sys/time.h>
+ #include <platform_lib_includes.h>
+ 
++#define sockaddr_storage __kernel_sockaddr_storage
++
+ /**
+  * @file
+  * @brief DS client API declaration.
+-- 
+1.9.1
+
