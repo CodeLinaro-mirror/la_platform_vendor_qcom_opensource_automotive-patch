@@ -1,0 +1,47 @@
+From 7baa580973d79a03f84367d329bcffce9869700a Mon Sep 17 00:00:00 2001
+From: Anthony Mah <amah@codeaurora.org>
+Date: Wed, 31 Jan 2018 10:43:12 -0800
+Subject: [PATCH 1/1] frameworks: av: Fix for distorted audio
+
+    Change in AOSP framework causes dropped frames due to
+    newly introduced floating point calculations.  Disabling
+    define FLOAT_EFFECT_CHAIN as a temporary fix to restore
+    proper playback.
+
+Change-Id: I3d91ff9f1a7f9d42135e7c4f5b024d8e3a702017
+Signed-off-by: Anthony Mah <amah@codeaurora.org>
+---
+ services/audioflinger/Configuration.h | 2 +-
+ services/audioflinger/Effects.cpp     | 2 ++
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/services/audioflinger/Configuration.h b/services/audioflinger/Configuration.h
+index 6e0f2b6..fc4b6ec 100644
+--- a/services/audioflinger/Configuration.h
++++ b/services/audioflinger/Configuration.h
+@@ -42,7 +42,7 @@
+ //#define DEBUG_CPU_USAGE 10
+ 
+ // define FLOAT_EFFECT_CHAIN to request float effects (falls back to int16_t if unavailable)
+-#define FLOAT_EFFECT_CHAIN
++//#define FLOAT_EFFECT_CHAIN
+ 
+ #ifdef FLOAT_EFFECT_CHAIN
+ // define FLOAT_AUX to process aux effect buffers in float (FLOAT_EFFECT_CHAIN must be defined)
+diff --git a/services/audioflinger/Effects.cpp b/services/audioflinger/Effects.cpp
+index b4ff0d6..a98b6f8 100644
+--- a/services/audioflinger/Effects.cpp
++++ b/services/audioflinger/Effects.cpp
+@@ -1309,7 +1309,9 @@ void AudioFlinger::EffectModule::dump(int fd, const Vector<String16>& args __unu
+     result.appendFormat("\t\t- implementor: %s\n",
+             mDescriptor.implementor);
+ 
++#ifdef FLOAT_EFFECT_CHAIN
+     result.appendFormat("\t\t- data: %s\n", mSupportsFloat ? "float" : "int16");
++#endif
+ 
+     result.append("\t\t- Input configuration:\n");
+     result.append("\t\t\tBuffer     Frames  Smp rate Channels Format\n");
+-- 
+1.9.1
+
