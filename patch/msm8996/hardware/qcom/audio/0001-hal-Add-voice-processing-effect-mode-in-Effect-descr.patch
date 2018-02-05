@@ -1,0 +1,43 @@
+From 26c93dcd50e9793a033cb0988f21ceca14d0547a Mon Sep 17 00:00:00 2001
+From: kunleiz <kunleiz@codeaurora.org>
+Date: Mon, 24 Apr 2017 17:43:49 +0800
+Subject: [PATCH 1/2] hal: Add voice processing effect mode in Effect
+ descriptors
+
+When VoIP use fast capture to record, the audio ec and ns
+cannot enable. This due to EFFECT_FLAG_HW_ACC_TUNNEL is
+missed in effect description.
+
+Fix this by adding EFFECT_FLAG_HW_ACC_TUNNEL in effect descriptors.
+CRs-Fixed: 2037518
+
+Change-Id: Id4d27ddb8d79e98d7f4fc617ea96efd0ae502569
+---
+ voice_processing/voice_processing.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/voice_processing/voice_processing.c b/voice_processing/voice_processing.c
+index dd4d8c8..21b768c 100644
+--- a/voice_processing/voice_processing.c
++++ b/voice_processing/voice_processing.c
+@@ -90,7 +90,7 @@ static const effect_descriptor_t qcom_default_aec_descriptor = {
+         { 0x7b491460, 0x8d4d, 0x11e0, 0xbd61, { 0x00, 0x02, 0xa5, 0xd5, 0xc5, 0x1b } }, // type
+         { 0x0f8d0d2a, 0x59e5, 0x45fe, 0xb6e4, { 0x24, 0x8c, 0x8a, 0x79, 0x91, 0x09 } }, // uuid
+         EFFECT_CONTROL_API_VERSION,
+-        (EFFECT_FLAG_TYPE_PRE_PROC|EFFECT_FLAG_DEVICE_IND),
++        (EFFECT_FLAG_TYPE_PRE_PROC|EFFECT_FLAG_DEVICE_IND|EFFECT_FLAG_HW_ACC_TUNNEL),
+         0,
+         0,
+         "Acoustic Echo Canceler",
+@@ -102,7 +102,7 @@ static const effect_descriptor_t qcom_default_ns_descriptor = {
+         { 0x58b4b260, 0x8e06, 0x11e0, 0xaa8e, { 0x00, 0x02, 0xa5, 0xd5, 0xc5, 0x1b } }, // type
+         { 0x1d97bb0b, 0x9e2f, 0x4403, 0x9ae3, { 0x58, 0xc2, 0x55, 0x43, 0x06, 0xf8 } }, // uuid
+         EFFECT_CONTROL_API_VERSION,
+-        (EFFECT_FLAG_TYPE_PRE_PROC|EFFECT_FLAG_DEVICE_IND),
++        (EFFECT_FLAG_TYPE_PRE_PROC|EFFECT_FLAG_DEVICE_IND|EFFECT_FLAG_HW_ACC_TUNNEL),
+         0,
+         0,
+         "Noise Suppression",
+-- 
+1.9.1
+
