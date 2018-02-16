@@ -1,0 +1,43 @@
+From 77f676aa0989f15ac65b463a2a777397d666781c Mon Sep 17 00:00:00 2001
+From: vagdhan kumar kanukurthi <vagdhank@codeaurora.org>
+Date: Thu, 14 Dec 2017 16:52:05 +0530
+Subject: [PATCH] Boot Optimizations for MSM8996
+
+Moving rmt_storage start after boot completed.
+
+Change-Id: I2c61dd17daa4e05fbf73bd86787fc900992449d1
+---
+ rootdir/etc/init.qcom.rc | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/rootdir/etc/init.qcom.rc b/rootdir/etc/init.qcom.rc
+index 1ff2dddb..2f149eec 100644
+--- a/rootdir/etc/init.qcom.rc
++++ b/rootdir/etc/init.qcom.rc
+@@ -126,6 +126,7 @@ on boot
+
+     setprop ro.telephony.call_ring.multiple false
+
++#on property:sys.boot_completed=1
+     #enable camera read sensors data
+     setprop persist.camera.gyro.disable 0
+
+@@ -542,6 +543,7 @@ service rmt_storage /vendor/bin/rmt_storage
+     user root
+     shutdown critical
+     ioprio rt 0
++    disabled
+
+ service tftp_server /vendor/bin/tftp_server
+    class core
+@@ -922,6 +924,7 @@ service wifi-crda /vendor/bin/init.crda.sh
+
+ on property:sys.boot_completed=1
+     start qcom-post-boot
++    start rmt_storage
+
+ service qvop-daemon /vendor/bin/qvop-daemon
+     class late_start
+--
+2.15.1
+

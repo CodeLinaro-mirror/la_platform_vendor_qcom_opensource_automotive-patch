@@ -1,0 +1,26 @@
+From 14284b4ea63091aa82caab8e57686251dad17627 Mon Sep 17 00:00:00 2001
+From: vagdhan kumar kanukurthi <vagdhank@codeaurora.org>
+Date: Tue, 16 Jan 2018 16:52:48 +0530
+Subject: [PATCH 2/2] 8996: Disable BootAnimation for automotive KPI.
+
+Disabled through debug.sf.nobootanimation
+property for automotive.
+
+Change-Id: I04cdd9fd40785ad8122107bc42e4d1b095a5f820
+---
+ system.prop | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/system.prop b/system.prop
+index 71f56ac..08a269a 100755
+--- a/system.prop
++++ b/system.prop
+@@ -188,3 +188,5 @@ ro.qti.sensors.mot_detect=false
+
+ #Disable backpressure
+ debug.sf.disable_backpressure=1
++#Disable bootanimation for autmotive
++debug.sf.nobootanimation=1
+--
+2.15.1
+

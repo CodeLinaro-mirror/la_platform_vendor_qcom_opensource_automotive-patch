@@ -1,0 +1,48 @@
+From 8674b6eec814aca9f6edcf2d30d2c6154381d13e Mon Sep 17 00:00:00 2001
+From: vagdhan kumar kanukurthi <vagdhank@codeaurora.org>
+Date: Thu, 14 Dec 2017 16:27:46 +0530
+Subject: [PATCH 1/2] Boot optimizations on MSM8996 platform
+
+Moving Wlan driver insertion after surfaceflinger start,
+ethernet driver insertion after boot completed,
+starting rmt_storage service post boot
+
+Change-Id: I254fa025e64ca2b9ab180e8e6797e77e14377799
+---
+ init.target.rc | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/init.target.rc b/init.target.rc
+index 995447a..77bedd7 100644
+--- a/init.target.rc
++++ b/init.target.rc
+@@ -99,7 +99,7 @@ on property:init.svc.surfaceflinger=running
+     write /sys/kernel/debug/bootkpi/kpi_values "M - USER SurfaceFlinger Start"
+
+ on boot
+-    start rmt_storage
++#    start rmt_storage
+     start rfs_access
+ # access permission for secure touch
+     chmod 0660 /sys/devices/soc/75ba000.i2c/i2c-12/12-004a/secure_touch_enable
+@@ -110,12 +110,14 @@ on boot
+     write /sys/devices/soc/75ba000.i2c/i2c-12/12-0020/input/input0/update_fw 1
+
+ # start Neutrino ethernet driver
+-    insmod /system/lib/modules/DWC_ETH_QOS.ko
+-
+-#Load WLAN driver
++#on property:sys.boot_completed=1
++on property:init.svc.surfaceflinger=running
+    insmod /vendor/lib/modules/qca_cld3/qca_cld3_wlan.ko
+    setprop wlan.driver.status "ok"
+
++on property:sys.boot_completed=1
++   insmod /system/lib/modules/DWC_ETH_QOS.ko
++
+ #start camera server as daemon
+ service qcamerasvr /system/vendor/bin/mm-qcamera-daemon
+     class late_start
+--
+2.15.1
+
