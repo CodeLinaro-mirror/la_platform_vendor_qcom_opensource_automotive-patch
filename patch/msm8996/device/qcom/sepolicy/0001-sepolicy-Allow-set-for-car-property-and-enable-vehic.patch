@@ -1,0 +1,86 @@
+From ce3db2511297b6a0bd8cf0066d6b293c0a50bae2 Mon Sep 17 00:00:00 2001
+From: Jaiju Yesudasan <cjaijuy@codeaurora.org>
+Date: Wed, 7 Feb 2018 11:46:41 -0800
+Subject: [PATCH] sepolicy: Allow set for car property and enable vehicle-hal
+ communication
+
+Change-Id: Ibef48fa77c4f3ea6e72a79d79fe00ea405c33ec6
+---
+ common/hwservice.te                   | 1 +
+ common/hwservice_contexts             | 2 ++
+ common/system_app.te                  | 3 +++
+ msm8996/hal_automotive_vehicle_qti.te | 7 ++++++-
+ msm8996/property_contexts             | 1 +
+ public/property.te                    | 1 +
+ 6 files changed, 14 insertions(+), 1 deletion(-)
+ mode change 100755 => 100644 common/hwservice.te
+
+diff --git a/common/hwservice.te b/common/hwservice.te
+old mode 100755
+new mode 100644
+index eb933af..dd7ef0b
+--- a/common/hwservice.te
++++ b/common/hwservice.te
+@@ -49,3 +49,4 @@ type hal_factory_qti_hwservice, hwservice_manager_type;
+ type hal_sensorscalibrate_qti_hwservice, hwservice_manager_type;
+ type hal_wigig_npt_hwservice, hwservice_manager_type;
+ type hal_latency_hwservice, hwservice_manager_type;
++type hal_automotive_vehicle_hwservice, hwservice_manager_type;
+diff --git a/common/hwservice_contexts b/common/hwservice_contexts
+index ca2bb15..1ee419e 100755
+--- a/common/hwservice_contexts
++++ b/common/hwservice_contexts
+@@ -74,3 +74,5 @@ vendor.qti.hardware.qdutils_disp::IQdutilsDisp               u:object_r:hal_qdut
+ vendor.qti.hardware.factory::IFactory                        u:object_r:hal_factory_qti_hwservice:s0
+ vendor.qti.hardware.sensorscalibrate::ISensorsCalibrate       u:object_r:hal_sensorscalibrate_qti_hwservice:s0
+ vendor.qti.hardware.limits::IThermal                         u:object_r:hal_thermal_hwservice:s0
++android.hardware.automotive.vehicle::IVehicle                u:object_r:hal_automotive_vehicle_hwservice:s0
++vendor.qti.hardware.automotive.vehicle::IQtiVehicle          u:object_r:hal_automotive_vehicle_hwservice:s0
+diff --git a/common/system_app.te b/common/system_app.te
+index 066706b..803f470 100755
+--- a/common/system_app.te
++++ b/common/system_app.te
+@@ -238,3 +238,6 @@ allow system_app graphics_device:chr_file r_file_perms;
+ allow system_app graphics_device:dir r_dir_perms;
+ 
+ hal_client_domain(system_app, hal_sensorscalibrate_qti);
++allow system_app hal_automotive_vehicle_hwservice:hwservice_manager find;
++binder_call(system_app, hal_automotive_vehicle_qti);
++set_prop(system_app, car_prop);
+diff --git a/msm8996/hal_automotive_vehicle_qti.te b/msm8996/hal_automotive_vehicle_qti.te
+index a557622..271eca4 100644
+--- a/msm8996/hal_automotive_vehicle_qti.te
++++ b/msm8996/hal_automotive_vehicle_qti.te
+@@ -32,5 +32,10 @@ init_daemon_domain(hal_automotive_vehicle_qti)
+ 
+ hal_server_domain(hal_automotive_vehicle_qti, hal_vehicle);
+ 
+-allow hal_automotive_vehicle_qti self:can_socket create_socket_perms_no_ioctl;
++allow hal_automotive_vehicle_qti self:can_socket { create_socket_perms_no_ioctl ioctl };
+ allowxperm hal_automotive_vehicle_qti self:can_socket ioctl { unpriv_sock_ioctls priv_sock_ioctls };
++
++binder_call(hal_automotive_vehicle_qti, system_app)
++get_prop(hal_automotive_vehicle_qti, hwservicemanager_prop)
++hwbinder_use(hal_automotive_vehicle_qti)
++add_hwservice(hal_automotive_vehicle_qti,hal_automotive_vehicle_hwservice)
+diff --git a/msm8996/property_contexts b/msm8996/property_contexts
+index 9548ba8..146dd80 100644
+--- a/msm8996/property_contexts
++++ b/msm8996/property_contexts
+@@ -26,3 +26,4 @@
+ # IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ 
+ ctl.qvrd                   u:object_r:ctl_qvrd_prop:s0
++boot.car_service_created    u:object_r:car_prop:s0
+diff --git a/public/property.te b/public/property.te
+index 642a45b..6131c16 100644
+--- a/public/property.te
++++ b/public/property.te
+@@ -26,3 +26,4 @@
+ # IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ 
+ type persist_dpm_prop, property_type;
++type car_prop, property_type;
+-- 
+2.15.0
+
