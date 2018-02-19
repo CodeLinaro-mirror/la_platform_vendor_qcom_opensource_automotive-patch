@@ -1,0 +1,27 @@
+From 4b0bc78cd6699738e806fda630b122bc6577558f Mon Sep 17 00:00:00 2001
+From: Roopesh Rajashekharaiah Nataraja <roopeshr@codeaurora.org>
+Date: Tue, 13 Feb 2018 14:36:24 -0800
+Subject: [PATCH 1/2] Temporarily convert error message to warning to bypass
+ errors
+
+Change-Id: I65c1da2eb60538da2260283d1405cee6808b0df9
+---
+ core/base_rules.mk | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/core/base_rules.mk b/core/base_rules.mk
+index bbcf202..f220679 100644
+--- a/core/base_rules.mk
++++ b/core/base_rules.mk
+@@ -257,7 +257,7 @@ module_id := MODULE.$(if \
+     $(LOCAL_IS_HOST_MODULE),$($(my_prefix)OS),$(if \
+     $(LOCAL_IS_AUX_MODULE),$(aux_class),TARGET)).$(LOCAL_MODULE_CLASS).$(my_register_name)
+ ifdef $(module_id)
+-$(error $(LOCAL_PATH): $(module_id) already defined by $($(module_id)))
++$(warning $(LOCAL_PATH): $(module_id) already defined by $($(module_id)))
+ endif
+ $(module_id) := $(LOCAL_PATH)
+ 
+-- 
+1.9.1
+

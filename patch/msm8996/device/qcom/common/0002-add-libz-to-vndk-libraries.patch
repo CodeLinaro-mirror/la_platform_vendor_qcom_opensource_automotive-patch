@@ -1,0 +1,22 @@
+From 1e89e5cffa466691fce6989fef3e130b017c97d4 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Fri, 16 Feb 2018 16:04:18 -0800
+Subject: [PATCH] add libz to vndk libraries
+
+Change-Id: If8f7d0200c72b4e855d32f4b333842b3b9e01cb4
+---
+ vndk/vndk-sp-libs.mk | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/vndk/vndk-sp-libs.mk b/vndk/vndk-sp-libs.mk
+index 2e1c2bb..723cfa3 100644
+--- a/vndk/vndk-sp-libs.mk
++++ b/vndk/vndk-sp-libs.mk
+@@ -25,3 +25,4 @@ VNDK_SP_LIBRARIES := \
+     libpng \
+     libunwind \
+     libutils \
++    libz
+-- 
+1.9.1
+

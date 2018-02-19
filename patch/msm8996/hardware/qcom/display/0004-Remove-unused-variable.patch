@@ -1,0 +1,25 @@
+From 14d8161ccae580de17d0a6ba622c70fcc1dd274c Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Fri, 16 Feb 2018 16:17:57 -0800
+Subject: [PATCH 3/3] Remove unused variable
+
+Change-Id: Iaf850e02bfd356634db672c7499ea0ba41191924
+---
+ sdm/libs/core/display_hdmi.cpp | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/sdm/libs/core/display_hdmi.cpp b/sdm/libs/core/display_hdmi.cpp
+index 6f54e56..9455d0e 100644
+--- a/sdm/libs/core/display_hdmi.cpp
++++ b/sdm/libs/core/display_hdmi.cpp
+@@ -179,7 +179,6 @@ DisplayError DisplayHDMI::OnMinHdcpEncryptionLevelChange(uint32_t min_enc_level)
+ uint32_t DisplayHDMI::GetBestConfig(HWS3DMode s3d_mode) {
+   uint32_t best_index = 0, index;
+   uint32_t num_modes = 0;
+-  HWDisplayAttributes best_attrib;
+ 
+   hw_intf_->GetNumDisplayAttributes(&num_modes);
+ 
+-- 
+1.9.1
+

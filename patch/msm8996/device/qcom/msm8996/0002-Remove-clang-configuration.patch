@@ -1,0 +1,27 @@
+From f2e61b7f94a45b96d3a4ab0323e126c353c15021 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Fri, 16 Feb 2018 16:11:24 -0800
+Subject: [PATCH] Remove clang configuration
+
+CLANG is now default compiler for Android-P.
+
+Change-Id: Ica4b1823f6eaf036750ba8b089b66f837facaa9b
+---
+ BoardConfig.mk | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index fdd9bd7..1a9243d 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -37,7 +37,6 @@ QTI_S3D := true # Enable S3D GPU compostion
+ BOARD_USES_GENERIC_AUDIO := true
+ USE_CAMERA_STUB := true
+ 
+-USE_CLANG_PLATFORM_BUILD := true
+ 
+ -include $(QCPATH)/common/msm8996/BoardConfigVendor.mk
+ 
+-- 
+1.9.1
+

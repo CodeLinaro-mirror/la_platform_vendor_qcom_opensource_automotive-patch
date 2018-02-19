@@ -1,4 +1,4 @@
-From 56be0639aa3b81770e53f72f33e5f2d33f945cee Mon Sep 17 00:00:00 2001
+From ce40327d58b4caea55a3cbff19288cb59f05793c Mon Sep 17 00:00:00 2001
 From: Srinivas Rao Narne <snarne@codeaurora.org>
 Date: Tue, 23 Jan 2018 15:31:48 -0800
 Subject: [PATCH] Add inaddr.h header file.

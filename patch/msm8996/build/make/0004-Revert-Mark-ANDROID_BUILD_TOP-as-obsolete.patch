@@ -1,0 +1,28 @@
+From f63125c045600e59cb6aeaf7964f99692481c043 Mon Sep 17 00:00:00 2001
+From: Srinivas Rao Narne <snarne@codeaurora.org>
+Date: Tue, 16 Jan 2018 13:51:28 -0800
+Subject: [PATCH 2/2] Revert "Mark ANDROID_BUILD_TOP as obsolete"
+
+This reverts commit 07699636b0f65c0ca756f883ca6d8ccac88fbe11.
+
+Change-Id: Ieff2f35631c2cb8a1c050aad627cf0fa2a0e4cba
+---
+ core/config.mk | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/core/config.mk b/core/config.mk
+index b28bb58..076c1ca 100644
+--- a/core/config.mk
++++ b/core/config.mk
+@@ -67,7 +67,7 @@ $(KATI_obsolete_var ANDROID_HOST_OUT,Use HOST_OUT instead. See $(CHANGES_URL)#AN
+ $(KATI_obsolete_var ANDROID_PRODUCT_OUT,Use PRODUCT_OUT instead. See $(CHANGES_URL)#ANDROID_PRODUCT_OUT)
+ $(KATI_obsolete_var ANDROID_HOST_OUT_TESTCASES,Use HOST_OUT_TESTCASES instead. See $(CHANGES_URL)#ANDROID_HOST_OUT_TESTCASES)
+ $(KATI_obsolete_var ANDROID_TARGET_OUT_TESTCASES,Use TARGET_OUT_TESTCASES instead. See $(CHANGES_URL)#ANDROID_TARGET_OUT_TESTCASES)
+-$(KATI_obsolete_var ANDROID_BUILD_TOP,Use '.' instead. See $(CHANGES_URL)#ANDROID_BUILD_TOP)
++$(KATI_deprecated_var ANDROID_BUILD_TOP,Use '.' instead. See $(CHANGES_URL)#ANDROID_BUILD_TOP)
+ $(KATI_obsolete_var \
+   ANDROID_TOOLCHAIN \
+   ANDROID_TOOLCHAIN_2ND_ARCH \
+-- 
+1.9.1
+
