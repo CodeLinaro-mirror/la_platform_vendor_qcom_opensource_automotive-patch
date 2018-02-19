@@ -1,0 +1,39 @@
+From 92e3120179716cb6e4841114421e5852abe9d160 Mon Sep 17 00:00:00 2001
+From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
+Date: Mon, 19 Feb 2018 12:45:49 +0530
+Subject: [PATCH] 8996:GVMQ- Init fix due to partition changes
+
+Change-Id: I2057a8526c34eb5aea9c90f880c6f7d0d63daf96
+---
+ init/init_first_stage.cpp | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/init/init_first_stage.cpp b/init/init_first_stage.cpp
+index 0f7e38f..5abc320 100644
+--- a/init/init_first_stage.cpp
++++ b/init/init_first_stage.cpp
+@@ -227,6 +227,21 @@ ListenerAction FirstStageMount::UeventCallback(const Uevent& uevent) {
+                 return ListenerAction::kContinue;
+             }
+         }
++    } else if (!uevent.device_name.empty()) {
++        // Matches device name to create device nodes.
++        auto iter = required_devices_partition_names_.find(uevent.device_name);
++
++            LOG(INFO) << __FUNCTION__ << "(): device name : " << uevent.device_name;
++        if (iter != required_devices_partition_names_.end()) {
++            LOG(INFO) << __FUNCTION__ << "(): found device: " << *iter;
++            required_devices_partition_names_.erase(iter);
++			device_handler_.HandleDeviceEvent(uevent);
++            if (required_devices_partition_names_.empty()) {
++                return ListenerAction::kStop;
++            } else {
++                return ListenerAction::kContinue;
++            }
++        }
+     }
+     // Not found a partition or find an unneeded partition, continue to find others.
+     return ListenerAction::kContinue;
+-- 
+1.9.1
+
