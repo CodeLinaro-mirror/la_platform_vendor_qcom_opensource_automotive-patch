@@ -1,0 +1,325 @@
+From 1ba6a6f7c9af6a76e8e69162a0c06fce1fe36dad Mon Sep 17 00:00:00 2001
+From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
+Date: Fri, 23 Feb 2018 17:11:59 +0530
+Subject: [PATCH] 8996-GVMQ:Temp WIFI changes W.R.T to OMR1
+
+Change-Id: Id8dfcb3ab7a158e1d9593ab90107fcfc913dad50
+---
+ .../policy/AccessPointControllerImpl.java          | 22 +++++-----
+ .../statusbar/policy/NetworkControllerImpl.java    | 49 +++++++++++-----------
+ .../statusbar/policy/WifiSignalController.java     |  2 +-
+ .../server/display/DisplayManagerService.java      |  2 +-
+ services/java/com/android/server/SystemServer.java |  4 +-
+ 5 files changed, 40 insertions(+), 39 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/AccessPointControllerImpl.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/AccessPointControllerImpl.java
+index c0a6837..0aade67 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/AccessPointControllerImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/policy/AccessPointControllerImpl.java
+@@ -54,7 +54,7 @@ public class AccessPointControllerImpl
+ 
+     private final Context mContext;
+     private final ArrayList<AccessPointCallback> mCallbacks = new ArrayList<AccessPointCallback>();
+-    private final WifiTracker mWifiTracker;
++  //  private final WifiTracker mWifiTracker;
+     private final UserManager mUserManager;
+ 
+     private int mCurrentUser;
+@@ -62,7 +62,7 @@ public class AccessPointControllerImpl
+     public AccessPointControllerImpl(Context context, Looper bgLooper) {
+         mContext = context;
+         mUserManager = (UserManager) mContext.getSystemService(Context.USER_SERVICE);
+-        mWifiTracker = new WifiTracker(context, this, bgLooper, false, true);
++        //mWifiTracker = new WifiTracker(context, this, bgLooper, false, true);
+         mCurrentUser = ActivityManager.getCurrentUser();
+     }
+ 
+@@ -81,7 +81,7 @@ public class AccessPointControllerImpl
+         if (DEBUG) Log.d(TAG, "addCallback " + callback);
+         mCallbacks.add(callback);
+         if (mCallbacks.size() == 1) {
+-            mWifiTracker.startTracking();
++           // mWifiTracker.startTracking();
+         }
+     }
+ 
+@@ -91,15 +91,15 @@ public class AccessPointControllerImpl
+         if (DEBUG) Log.d(TAG, "removeCallback " + callback);
+         mCallbacks.remove(callback);
+         if (mCallbacks.isEmpty()) {
+-            mWifiTracker.stopTracking();
++          //  mWifiTracker.stopTracking();
+         }
+     }
+ 
+     @Override
+     public void scanForAccessPoints() {
+         if (DEBUG) Log.d(TAG, "force update APs!");
+-        mWifiTracker.forceUpdate();
+-        fireAcccessPointsCallback(mWifiTracker.getAccessPoints());
++       // mWifiTracker.forceUpdate();
++   //     fireAcccessPointsCallback(mWifiTracker.getAccessPoints());
+     }
+ 
+     @Override
+@@ -112,7 +112,7 @@ public class AccessPointControllerImpl
+         if (ap == null) return false;
+         if (DEBUG) Log.d(TAG, "connect networkId=" + ap.getConfig().networkId);
+         if (ap.isSaved()) {
+-            mWifiTracker.getManager().connect(ap.getConfig().networkId, mConnectListener);
++      //      mWifiTracker.getManager().connect(ap.getConfig().networkId, mConnectListener);
+         } else {
+             // Unknown network, need to add it.
+             if (ap.getSecurity() != AccessPoint.SECURITY_NONE) {
+@@ -123,7 +123,7 @@ public class AccessPointControllerImpl
+                 return true;
+             } else {
+                 ap.generateOpenNetworkConfig();
+-                mWifiTracker.getManager().connect(ap.getConfig(), mConnectListener);
++              //  mWifiTracker.getManager().connect(ap.getConfig(), mConnectListener);
+             }
+         }
+         return false;
+@@ -142,7 +142,7 @@ public class AccessPointControllerImpl
+     }
+ 
+     public void dump(PrintWriter pw) {
+-        mWifiTracker.dump(pw);
++       // mWifiTracker.dump(pw);
+     }
+ 
+     @Override
+@@ -151,12 +151,12 @@ public class AccessPointControllerImpl
+ 
+     @Override
+     public void onConnectedChanged() {
+-        fireAcccessPointsCallback(mWifiTracker.getAccessPoints());
++  //      fireAcccessPointsCallback(mWifiTracker.getAccessPoints());
+     }
+ 
+     @Override
+     public void onAccessPointsChanged() {
+-        fireAcccessPointsCallback(mWifiTracker.getAccessPoints());
++      //  fireAcccessPointsCallback(mWifiTracker.getAccessPoints());
+     }
+ 
+     private final ActionListener mConnectListener = new ActionListener() {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/NetworkControllerImpl.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/NetworkControllerImpl.java
+index 0d232b8..1350ea2 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/NetworkControllerImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/policy/NetworkControllerImpl.java
+@@ -92,8 +92,8 @@ public class NetworkControllerImpl extends BroadcastReceiver
+     private Config mConfig;
+ 
+     // Subcontrollers.
+-    @VisibleForTesting
+-    final WifiSignalController mWifiSignalController;
++    //@VisibleForTesting
++    //final WifiSignalController mWifiSignalController;
+ 
+     @VisibleForTesting
+     final EthernetSignalController mEthernetSignalController;
+@@ -148,7 +148,7 @@ public class NetworkControllerImpl extends BroadcastReceiver
+             DeviceProvisionedController deviceProvisionedController) {
+         this(context, (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE),
+                 (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE),
+-                (WifiManager) context.getSystemService(Context.WIFI_SERVICE),
++               (WifiManager) context.getSystemService(Context.WIFI_SERVICE),
+                 SubscriptionManager.from(context), Config.readConfig(context), bgLooper,
+                 new CallbackHandler(),
+                 new AccessPointControllerImpl(context, bgLooper),
+@@ -196,8 +196,8 @@ public class NetworkControllerImpl extends BroadcastReceiver
+                 mCallbackHandler.setMobileDataEnabled(enabled);
+             }
+         });
+-        mWifiSignalController = new WifiSignalController(mContext, mHasMobileDataFeature,
+-                mCallbackHandler, this);
++        //mWifiSignalController = new WifiSignalController(mContext, mHasMobileDataFeature,
++          //      mCallbackHandler, this);
+ 
+         mEthernetSignalController = new EthernetSignalController(mContext, mCallbackHandler, this);
+ 
+@@ -263,7 +263,8 @@ public class NetworkControllerImpl extends BroadcastReceiver
+     }
+ 
+     public int getConnectedWifiLevel() {
+-        return mWifiSignalController.getState().level;
++       // return mWifiSignalController.getState().level;
++          return 0;
+     }
+ 
+     @Override
+@@ -364,7 +365,7 @@ public class NetworkControllerImpl extends BroadcastReceiver
+         cb.setIsAirplaneMode(new IconState(mAirplaneMode,
+                 TelephonyIcons.FLIGHT_MODE_ICON, R.string.accessibility_airplane_mode, mContext));
+         cb.setNoSims(mHasNoSubs, mSimDetected);
+-        mWifiSignalController.notifyListeners(cb);
++        //mWifiSignalController.notifyListeners(cb);
+         mEthernetSignalController.notifyListeners(cb);
+         for (int i = 0; i < mMobileSignalControllers.size(); i++) {
+             MobileSignalController mobileSignalController = mMobileSignalControllers.valueAt(i);
+@@ -384,14 +385,14 @@ public class NetworkControllerImpl extends BroadcastReceiver
+             @Override
+             protected Void doInBackground(Void... args) {
+                 // Disable tethering if enabling Wifi OR skip in case of STA + SAP concurrency
+-                final int wifiApState = mWifiManager.getWifiApState();
++               /* final int wifiApState = mWifiManager.getWifiApState();
+                 if (enabled && (!mWifiManager.getWifiStaSapConcurrency()) &&
+                         ((wifiApState == WifiManager.WIFI_AP_STATE_ENABLING) ||
+                         (wifiApState == WifiManager.WIFI_AP_STATE_ENABLED))) {
+                     mConnectivityManager.stopTethering(TETHERING_WIFI);
+-                }
++                } */
+ 
+-                mWifiManager.setWifiEnabled(enabled);
++               // mWifiManager.setWifiEnabled(enabled);
+                 return null;
+             }
+         }.execute();
+@@ -447,7 +448,7 @@ public class NetworkControllerImpl extends BroadcastReceiver
+                 }
+             } else {
+                 // No sub id, must be for the wifi.
+-                mWifiSignalController.handleBroadcast(intent);
++                //mWifiSignalController.handleBroadcast(intent);
+             }
+         }
+     }
+@@ -634,7 +635,7 @@ public class NetworkControllerImpl extends BroadcastReceiver
+             MobileSignalController mobileSignalController = mMobileSignalControllers.valueAt(i);
+             mobileSignalController.notifyListeners();
+         }
+-        mWifiSignalController.notifyListeners();
++        //mWifiSignalController.notifyListeners();
+         mEthernetSignalController.notifyListeners();
+     }
+ 
+@@ -684,7 +685,7 @@ public class NetworkControllerImpl extends BroadcastReceiver
+             MobileSignalController mobileSignalController = mMobileSignalControllers.valueAt(i);
+             mobileSignalController.updateConnectivity(mConnectedTransports, mValidatedTransports);
+         }
+-        mWifiSignalController.updateConnectivity(mConnectedTransports, mValidatedTransports);
++        //mWifiSignalController.updateConnectivity(mConnectedTransports, mValidatedTransports);
+         mEthernetSignalController.updateConnectivity(mConnectedTransports, mValidatedTransports);
+     }
+ 
+@@ -717,7 +718,7 @@ public class NetworkControllerImpl extends BroadcastReceiver
+             MobileSignalController mobileSignalController = mMobileSignalControllers.valueAt(i);
+             mobileSignalController.dump(pw);
+         }
+-        mWifiSignalController.dump(pw);
++        //mWifiSignalController.dump(pw);
+ 
+         mEthernetSignalController.dump(pw);
+ 
+@@ -751,7 +752,7 @@ public class NetworkControllerImpl extends BroadcastReceiver
+             unregisterListeners();
+             mDemoMode = true;
+             mDemoInetCondition = mInetCondition;
+-            mDemoWifiState = mWifiSignalController.getState();
++           // mDemoWifiState = mWifiSignalController.getState();
+             mDemoWifiState.ssid = "DemoMode";
+         } else if (mDemoMode && command.equals(COMMAND_EXIT)) {
+             if (DEBUG) Log.d(TAG, "Exiting demo mode");
+@@ -763,7 +764,7 @@ public class NetworkControllerImpl extends BroadcastReceiver
+                 MobileSignalController controller = mMobileSignalControllers.valueAt(i);
+                 controller.resetLastState();
+             }
+-            mWifiSignalController.resetLastState();
++            //mWifiSignalController.resetLastState();
+             mReceiverHandler.post(mRegisterListeners);
+             notifyAllListeners();
+         } else if (mDemoMode && command.equals(COMMAND_NETWORK)) {
+@@ -780,9 +781,9 @@ public class NetworkControllerImpl extends BroadcastReceiver
+                 BitSet connected = new BitSet();
+ 
+                 if (mDemoInetCondition) {
+-                    connected.set(mWifiSignalController.mTransportType);
++                   // connected.set(mWifiSignalController.mTransportType);
+                 }
+-                mWifiSignalController.updateConnectivity(connected, connected);
++                //mWifiSignalController.updateConnectivity(connected, connected);
+                 for (int i = 0; i < mMobileSignalControllers.size(); i++) {
+                     MobileSignalController controller = mMobileSignalControllers.valueAt(i);
+                     if (mDemoInetCondition) {
+@@ -804,23 +805,23 @@ public class NetworkControllerImpl extends BroadcastReceiver
+                 if (activity != null) {
+                     switch (activity) {
+                         case "inout":
+-                            mWifiSignalController.setActivity(WifiManager.DATA_ACTIVITY_INOUT);
++                            //mWifiSignalController.setActivity(WifiManager.DATA_ACTIVITY_INOUT);
+                             break;
+                         case "in":
+-                            mWifiSignalController.setActivity(WifiManager.DATA_ACTIVITY_IN);
++                            //mWifiSignalController.setActivity(WifiManager.DATA_ACTIVITY_IN);
+                             break;
+                         case "out":
+-                            mWifiSignalController.setActivity(WifiManager.DATA_ACTIVITY_OUT);
++                            //mWifiSignalController.setActivity(WifiManager.DATA_ACTIVITY_OUT);
+                             break;
+                         default:
+-                            mWifiSignalController.setActivity(WifiManager.DATA_ACTIVITY_NONE);
++                            //mWifiSignalController.setActivity(WifiManager.DATA_ACTIVITY_NONE);
+                             break;
+                     }
+                 } else {
+-                    mWifiSignalController.setActivity(WifiManager.DATA_ACTIVITY_NONE);
++                   // mWifiSignalController.setActivity(WifiManager.DATA_ACTIVITY_NONE);
+                 }
+                 mDemoWifiState.enabled = show;
+-                mWifiSignalController.notifyListeners();
++                //mWifiSignalController.notifyListeners();
+             }
+             String sims = args.getString("sims");
+             if (sims != null) {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/WifiSignalController.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/WifiSignalController.java
+index 2819624..b3c8d2a 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/WifiSignalController.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/policy/WifiSignalController.java
+@@ -53,7 +53,7 @@ public class WifiSignalController extends
+         mWifiChannel = new AsyncChannel();
+         Messenger wifiMessenger = mWifiManager.getWifiServiceMessenger();
+         if (wifiMessenger != null) {
+-            mWifiChannel.connect(context, handler, wifiMessenger);
++            //mWifiChannel.connect(context, handler, wifiMessenger);
+         }
+         // WiFi only has one state.
+         mCurrentState.iconGroup = mLastState.iconGroup = new IconGroup(
+diff --git a/services/core/java/com/android/server/display/DisplayManagerService.java b/services/core/java/com/android/server/display/DisplayManagerService.java
+index d0a1d9e..7d531b1 100644
+--- a/services/core/java/com/android/server/display/DisplayManagerService.java
++++ b/services/core/java/com/android/server/display/DisplayManagerService.java
+@@ -751,7 +751,7 @@ public final class DisplayManagerService extends SystemService {
+         synchronized (mSyncRoot) {
+             if (shouldRegisterNonEssentialDisplayAdaptersLocked()) {
+                 registerOverlayDisplayAdapterLocked();
+-                registerWifiDisplayAdapterLocked();
++               // registerWifiDisplayAdapterLocked();
+             }
+         }
+     }
+diff --git a/services/java/com/android/server/SystemServer.java b/services/java/com/android/server/SystemServer.java
+index a7c3ff4..c4e610e 100644
+--- a/services/java/com/android/server/SystemServer.java
++++ b/services/java/com/android/server/SystemServer.java
+@@ -1084,7 +1084,7 @@ public final class SystemServer {
+                 traceEnd();
+ 
+                 // Wifi Service must be started first for wifi-related services.
+-                traceBeginAndSlog("StartWifi");
++               /* traceBeginAndSlog("StartWifi");
+                 mSystemServiceManager.startService(WIFI_SERVICE_CLASS);
+                 traceEnd();
+                 traceBeginAndSlog("StartWifiScanning");
+@@ -1112,7 +1112,7 @@ public final class SystemServer {
+                     traceBeginAndSlog("StartWifiP2P");
+                     mSystemServiceManager.startService(WIFI_P2P_SERVICE_CLASS);
+                     traceEnd();
+-                }
++                } */
+ 
+                 if (context.getPackageManager().hasSystemFeature(
+                         PackageManager.FEATURE_LOWPAN)) {
+-- 
+1.9.1
+
