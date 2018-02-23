@@ -1,0 +1,181 @@
+From e7cf0ff0fc8fc4dfdb55beb69e4cdc60ea9b8129 Mon Sep 17 00:00:00 2001
+From: Vivek Kumar <vivekuma@codeaurora.org>
+Date: Fri, 2 Feb 2018 15:52:20 +0530
+Subject: [PATCH 1/5] hyp: Enable passthrough for rh850 and serial
+
+Change-Id: I5ed206f372384570d4ed1b9e97b5c701a8b606e7
+Signed-off-by: Vivek Kumar <vivekuma@codeaurora.org>
+---
+ arch/arm64/kernel/head.S        |  5 +++++
+ drivers/amba/bus.c              | 12 ++++++++++++
+ drivers/clk/msm/clock-dummy.c   |  2 +-
+ drivers/gpu/drm/msm/Kconfig     |  1 +
+ drivers/net/can/spi/rh850.c     |  6 ++++++
+ drivers/soc/qcom/boot_marker.c  | 12 +-----------
+ drivers/tty/serial/amba-pl011.c |  4 ++++
+ include/linux/ipc_logging.h     |  1 +
+ init/main.c                     |  2 ++
+ 9 files changed, 33 insertions(+), 12 deletions(-)
+
+diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
+index b8121a5..4e77926 100644
+--- a/arch/arm64/kernel/head.S
++++ b/arch/arm64/kernel/head.S
+@@ -207,6 +207,11 @@ efi_header_end:
+ 	__INIT
+ 
+ ENTRY(stext)
++	ldr	x21, =0x004a3000                // read mpm timer
++	ldr	x22, [x21]
++	ldr	x21, =0x0066bf6b8               // store the mpm timer value to shared memory
++	str	x22, [x21]
++
+ 	bl	preserve_boot_args
+ 	bl	el2_setup			// Drop to EL1, w20=cpu_boot_mode
+ 	adrp	x24, __PHYS_OFFSET
+diff --git a/drivers/amba/bus.c b/drivers/amba/bus.c
+index f009936..b04cf69 100644
+--- a/drivers/amba/bus.c
++++ b/drivers/amba/bus.c
+@@ -204,6 +204,7 @@ static int __init amba_init(void)
+ 
+ postcore_initcall(amba_init);
+ 
++#ifndef CONFIG_MSM_GVM_QUIN
+ static int amba_get_enable_pclk(struct amba_device *pcdev)
+ {
+ 	int ret;
+@@ -225,6 +226,17 @@ static void amba_put_disable_pclk(struct amba_device *pcdev)
+ 	clk_put(pcdev->pclk);
+ }
+ 
++#else
++static int amba_get_enable_pclk(struct amba_device *pcdev)
++{
++	return 0;
++}
++
++static void amba_put_disable_pclk(struct amba_device *pcdev)
++{
++}
++#endif
++
+ /*
+  * These are the device model conversion veneers; they convert the
+  * device model structures to our more specific structures.
+diff --git a/drivers/clk/msm/clock-dummy.c b/drivers/clk/msm/clock-dummy.c
+index e874fcc..829a577 100644
+--- a/drivers/clk/msm/clock-dummy.c
++++ b/drivers/clk/msm/clock-dummy.c
+@@ -118,4 +118,4 @@ int __init msm_dummy_clk_init(void)
+ {
+ 	return platform_driver_register(&msm_clock_dummy_driver);
+ }
+-arch_initcall(msm_dummy_clk_init);
++core_initcall(msm_dummy_clk_init);
+diff --git a/drivers/gpu/drm/msm/Kconfig b/drivers/gpu/drm/msm/Kconfig
+index cb3b25d..407a276 100644
+--- a/drivers/gpu/drm/msm/Kconfig
++++ b/drivers/gpu/drm/msm/Kconfig
+@@ -4,6 +4,7 @@ config DRM_MSM
+ 	depends on DRM
+ 	depends on ARCH_QCOM || (ARM && COMPILE_TEST)
+ 	depends on OF
++	depends on !MSM_GVM_QUIN
+ 	select REGULATOR
+ 	select DRM_KMS_HELPER
+ 	select DRM_PANEL
+diff --git a/drivers/net/can/spi/rh850.c b/drivers/net/can/spi/rh850.c
+index d2b6e8c..3b18099 100644
+--- a/drivers/net/can/spi/rh850.c
++++ b/drivers/net/can/spi/rh850.c
+@@ -1134,9 +1134,15 @@ static int rh850_probe(struct spi_device *spi)
+ 		}
+ 	}
+ 
++#ifndef CONFIG_MSM_GVM_QUIN
+ 	err = request_threaded_irq(spi->irq, NULL, rh850_irq,
+ 				   IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
+ 				   "rh850", priv_data);
++#else
++	err = request_threaded_irq(spi->irq, NULL, rh850_irq,
++				   IRQF_TRIGGER_HIGH | IRQF_ONESHOT,
++				   "rh850", priv_data);
++#endif
+ 	if (err) {
+ 		dev_err(dev, "Failed to request irq: %d", err);
+ 		goto unregister_candev;
+diff --git a/drivers/soc/qcom/boot_marker.c b/drivers/soc/qcom/boot_marker.c
+index b3a6c9f..249ba11 100644
+--- a/drivers/soc/qcom/boot_marker.c
++++ b/drivers/soc/qcom/boot_marker.c
+@@ -64,18 +64,8 @@ static void _create_boot_marker(const char *name,
+ 
+ static void set_bootloader_stats(void)
+ {
+-	_create_boot_marker("M - APPSBL Start - ",
+-		readl_relaxed(&boot_stats->bootloader_start));
+-	_create_boot_marker("M - APPSBL Display Init - ",
++	_create_boot_marker("M - Kernel Start  - ",
+ 		readl_relaxed(&boot_stats->bootloader_display));
+-	_create_boot_marker("M - APPSBL Early-Domain Start - ",
+-		readl_relaxed(&boot_stats->bootloader_early_domain_start));
+-	_create_boot_marker("D - APPSBL Kernel Load Time - ",
+-		readl_relaxed(&boot_stats->bootloader_load_kernel));
+-	_create_boot_marker("D - APPSBL Kernel Auth Time - ",
+-		readl_relaxed(&boot_stats->bootloader_checksum));
+-	_create_boot_marker("M - APPSBL End - ",
+-		readl_relaxed(&boot_stats->bootloader_end));
+ }
+ 
+ void place_marker(const char *name)
+diff --git a/drivers/tty/serial/amba-pl011.c b/drivers/tty/serial/amba-pl011.c
+index 2a2975c..35636ec 100644
+--- a/drivers/tty/serial/amba-pl011.c
++++ b/drivers/tty/serial/amba-pl011.c
+@@ -1543,6 +1543,10 @@ static int pl011_hwinit(struct uart_port *port)
+ 	if (retval)
+ 		return retval;
+ 
++#ifdef CONFIG_MSM_GVM_QUIN
++	clk_set_rate(uap->clk, 24000000);
++#endif
++
+ 	uap->port.uartclk = clk_get_rate(uap->clk);
+ 
+ 	/* Clear pending error and receive interrupts */
+diff --git a/include/linux/ipc_logging.h b/include/linux/ipc_logging.h
+index 780a82d..2698142 100644
+--- a/include/linux/ipc_logging.h
++++ b/include/linux/ipc_logging.h
+@@ -14,6 +14,7 @@
+ #define _IPC_LOGGING_H
+ 
+ #include <linux/types.h>
++#include <linux/errno.h>
+ 
+ #define MAX_MSG_SIZE 255
+ 
+diff --git a/init/main.c b/init/main.c
+index e0390d3..76df1a6 100644
+--- a/init/main.c
++++ b/init/main.c
+@@ -94,6 +94,7 @@ static int kernel_init(void *);
+ extern void init_IRQ(void);
+ extern void fork_init(void);
+ extern void radix_tree_init(void);
++extern void place_marker(char *);
+ 
+ /*
+  * Debug helper: via this flag we know that we are in 'early bootup code'
+@@ -962,6 +963,7 @@ static int __ref kernel_init(void *unused)
+ 	numa_default_policy();
+ 
+ 	flush_delayed_fput();
++	place_marker("M : Kernel End");
+ 
+ 	if (ramdisk_execute_command) {
+ 		ret = run_init_process(ramdisk_execute_command);
+-- 
+1.9.1
+

@@ -1,0 +1,28 @@
+From f3d3fb167f74e250d8153345210bcb67a6e920da Mon Sep 17 00:00:00 2001
+From: Camus Wong <camusw@codeaurora.org>
+Date: Fri, 16 Feb 2018 20:50:53 -0500
+Subject: [PATCH] hwc2: fix display creation for single display
+
+Change-Id: I1212fcfc3bed49d4de1a73e5dfb42f6b7e054864
+Signed-off-by: Camus Wong <camusw@codeaurora.org>
+---
+ sdm/libs/hwc2/hwc_session.cpp | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/sdm/libs/hwc2/hwc_session.cpp b/sdm/libs/hwc2/hwc_session.cpp
+index 5591968..18b89a4 100644
+--- a/sdm/libs/hwc2/hwc_session.cpp
++++ b/sdm/libs/hwc2/hwc_session.cpp
+@@ -189,6 +189,9 @@ int HWCSession::Init() {
+ // 2: Virtual
+ // 3~inf: External
+   for (uint32_t i = HWC_DISPLAY_EXTERNAL; i < display_count + MAX_VIRTUAL_DISPLAY_NUM; i ++) {
++    if (display_count == 1) {
++        break;
++    }
+ 
+     if (i >= HWC_DISPLAY_VIRTUAL && i < HWC_DISPLAY_VIRTUAL + MAX_VIRTUAL_DISPLAY_NUM) {
+         continue;
+-- 
+1.9.1
+

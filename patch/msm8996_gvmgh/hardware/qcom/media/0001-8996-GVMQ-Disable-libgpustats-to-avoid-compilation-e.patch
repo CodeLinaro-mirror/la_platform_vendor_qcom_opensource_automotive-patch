@@ -1,0 +1,55 @@
+From a43fb2f55fa68467567914a326fda51b478451cd Mon Sep 17 00:00:00 2001
+From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
+Date: Mon, 19 Feb 2018 14:22:55 +0530
+Subject: [PATCH] 8996:GVMQ:Disable libgpustats to avoid compilation error
+
+Change-Id: I357fc9c13b61ec319ad2e6d30e13eaacdaed3b07
+---
+ mm-core/Android.mk                 | 4 ++++
+ mm-video-v4l2/vidc/venc/Android.mk | 2 ++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/mm-core/Android.mk b/mm-core/Android.mk
+index faaa649..9d6f03e 100644
+--- a/mm-core/Android.mk
++++ b/mm-core/Android.mk
+@@ -105,8 +105,10 @@ LOCAL_SHARED_LIBRARIES  := liblog libdl libcutils
+ LOCAL_CFLAGS            := $(OMXCORE_CFLAGS)
+ 
+ ifneq (,$(filter msm8996 msm8998 apq8098_latv sdm660,$(TARGET_BOARD_PLATFORM)))
++ifeq ($(ENABLE_HYP),)
+ LOCAL_SHARED_LIBRARIES  += libgpustats
+ endif
++endif
+ 
+ LOCAL_SRC_FILES         := src/common/omx_core_cmp.cpp
+ LOCAL_SRC_FILES         += src/common/qc_omx_core.c
+@@ -134,8 +136,10 @@ LOCAL_SHARED_LIBRARIES  := liblog libdl libcutils
+ LOCAL_CFLAGS            := $(OMXCORE_CFLAGS)
+ 
+ ifneq (,$(filter msm8996 msm8998 apq8098_latv sdm660,$(TARGET_BOARD_PLATFORM)))
++ifeq ($(ENABLE_HYP),)
+ LOCAL_SHARED_LIBRARIES  += libgpustats
+ endif
++endif
+ 
+ LOCAL_SRC_FILES         := src/common/omx_core_cmp.cpp
+ LOCAL_SRC_FILES         += src/common/qc_omx_core.c
+diff --git a/mm-video-v4l2/vidc/venc/Android.mk b/mm-video-v4l2/vidc/venc/Android.mk
+index fa11930..7fbcfe2 100644
+--- a/mm-video-v4l2/vidc/venc/Android.mk
++++ b/mm-video-v4l2/vidc/venc/Android.mk
+@@ -58,8 +58,10 @@ libmm-venc-def += -D_VQZIP_
+ endif
+ 
+ ifeq ($(call is-board-platform-in-list, $(TARGETS_THAT_SUPPORT_PQ)),true)
++ifeq ($(ENABLE_HYP),)
+ libmm-venc-def += -D_PQ_
+ endif
++endif
+ 
+ ifeq ($(call is-board-platform-in-list, $(TARGETS_THAT_USE_FLAG_MSM8226)),true)
+ libmm-venc-def += -D_MSM8226_
+-- 
+1.9.1
+

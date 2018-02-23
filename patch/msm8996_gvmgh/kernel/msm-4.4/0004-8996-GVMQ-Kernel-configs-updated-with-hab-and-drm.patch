@@ -1,0 +1,39 @@
+From a28dd56bcd1b4655a98228281e862bfe41aaab40 Mon Sep 17 00:00:00 2001
+From: Vivek Kumar <vivekuma@codeaurora.org>
+Date: Fri, 16 Feb 2018 23:33:57 +0530
+Subject: [PATCH] 8996-GVMQ: Kernel configs updated with hab and drm
+
+Change-Id: I5970935c286b81fc4a796ddeb84f07e3a5abdd61
+---
+ arch/arm64/configs/msm-auto-gvm_defconfig | 2 ++
+ drivers/soc/qcom/hab/hab.h                | 1 -
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/configs/msm-auto-gvm_defconfig b/arch/arm64/configs/msm-auto-gvm_defconfig
+index ae7156e..2f9a121 100644
+--- a/arch/arm64/configs/msm-auto-gvm_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm_defconfig
+@@ -36,6 +36,8 @@ CONFIG_CMA=y
+ CONFIG_ZSMALLOC=y
+ CONFIG_BALANCE_ANON_FILE_RECLAIM=y
+ CONFIG_FORCE_ALLOC_FROM_DMA_ZONE=y
++CONFIG_MSM_HAB=y
++CONFIG_DRM=y
+ CONFIG_SECCOMP=y
+ CONFIG_ARMV8_DEPRECATED=y
+ CONFIG_SWP_EMULATION=y
+diff --git a/drivers/soc/qcom/hab/hab.h b/drivers/soc/qcom/hab/hab.h
+index 19a8584..1a6d202 100644
+--- a/drivers/soc/qcom/hab/hab.h
++++ b/drivers/soc/qcom/hab/hab.h
+@@ -13,7 +13,6 @@
+ #ifndef __HAB_H
+ #define __HAB_H
+ 
+-#define pr_fmt(fmt) "|hab:%s:%d|" fmt, __func__, __LINE__
+ 
+ #include <linux/types.h>
+ 
+-- 
+1.9.1
+
