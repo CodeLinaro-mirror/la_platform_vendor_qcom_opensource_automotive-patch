@@ -245,6 +245,7 @@ __patch_tree()
 
          if [[ ${#PRJ_LIST[@]} -eq 0 ]] ; then
             echo "No patches found for tree ID '$TREE_ID'"
+            mkdir -p out
             echo "" > out/lastpatch.projects
          fi
 
