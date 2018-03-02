@@ -1,0 +1,35 @@
+From 4f9661602b117af1216d7f99c136e78b9e8c3c24 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Thu, 1 Mar 2018 12:34:52 -0800
+Subject: [PATCH] defconfig: Enable sdcardfs for msm8996AU
+
+Enable sdcardfs for msm8996 Automotive platform.
+
+Change-Id: I7cddff69e0db3d5ce3407e82d352e5c255598598
+Signed-off-by: Vijaykumar Badiger <vbadig@codeaurora.org>
+---
+ arch/arm64/configs/msm-auto-perf_defconfig | 1 +
+ arch/arm64/configs/msm-auto_defconfig      | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/arch/arm64/configs/msm-auto-perf_defconfig b/arch/arm64/configs/msm-auto-perf_defconfig
+index 554be17..65b3931 100644
+--- a/arch/arm64/configs/msm-auto-perf_defconfig
++++ b/arch/arm64/configs/msm-auto-perf_defconfig
+@@ -616,3 +616,4 @@ CONFIG_CRYPTO_AES_ARM64_CE_BLK=y
+ CONFIG_CRYPTO_AES_ARM64_NEON_BLK=y
+ CONFIG_CRYPTO_CRC32_ARM64=y
+ CONFIG_QMI_ENCDEC=y
++CONFIG_SDCARD_FS=y
+diff --git a/arch/arm64/configs/msm-auto_defconfig b/arch/arm64/configs/msm-auto_defconfig
+index 4677d30..a0fad34 100644
+--- a/arch/arm64/configs/msm-auto_defconfig
++++ b/arch/arm64/configs/msm-auto_defconfig
+@@ -661,3 +661,4 @@ CONFIG_CRYPTO_AES_ARM64_NEON_BLK=y
+ CONFIG_CRYPTO_CRC32_ARM64=y
+ CONFIG_XZ_DEC=y
+ CONFIG_QMI_ENCDEC=y
++CONFIG_SDCARD_FS=y
+-- 
+1.9.1
+
