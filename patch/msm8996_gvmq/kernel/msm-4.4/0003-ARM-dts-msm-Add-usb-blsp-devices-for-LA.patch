@@ -1,0 +1,75 @@
+From c232da15ee5652fe8e3bdf199070f0692e414700 Mon Sep 17 00:00:00 2001
+From: Arun KS <arunks@codeaurora.org>
+Date: Tue, 13 Mar 2018 14:54:52 +0530
+Subject: [PATCH 3/6] ARM: dts: msm: Add usb & blsp devices for LA.
+
+Add device tree entires for usb3 and uart1_blsp2 for
+Linux Android.
+
+Change-Id: I724395bd804b65e9a6267baeb1e39deee17b7f36
+Signed-off-by: Arun KS <arunks@codeaurora.org>
+---
+ .../boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts | 27 ++++++++++++++++++++++
+ .../boot/dts/qcom/vplatform-lfv-msm8996-usb.dtsi   |  8 +++++++
+ 2 files changed, 35 insertions(+)
+
+diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
+index 5d648b8..701e007 100644
+--- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
++++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
+@@ -47,6 +47,33 @@
+ 		};
+ 	};
+ };
++#include "vplatform-lfv-msm8996-usb.dtsi"
++
++&usb3 {
++	qcom,disable-host-mode-pm;
++	qcom,disable-dev-mode-pm;
++	status = "okay";
++};
++
++&qusb_phy1 {
++	status = "disabled";
++};
++
++&usb_nop_phy {
++	status = "disabled";
++};
++
++&usb_detect {
++	qcom,force-vbus-status-on;
++};
++
++&android_usb {
++	status = "okay";
++};
++
++&blsp1_uart2 {
++	status = "okay";
++};
+ 
+ &reserved_memory {
+ 	pmem_shared: pmem_shared_region {
+diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-usb.dtsi b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-usb.dtsi
+index 764a79e..7e84461 100644
+--- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-usb.dtsi
++++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-usb.dtsi
+@@ -209,6 +209,14 @@
+ 		};
+ 	};
+ 
++	android_usb: android_usb@66bf0c8 {
++		status = "disabled";
++		compatible = "qcom,android-usb";
++		reg = <0x066bf0c8 0xc8>;
++		qcom,pm-qos-latency = <301 701 801>;
++
++	};
++
+ 	qusb_phy0: qusb@7411000 {
+ 		compatible = "qcom,qusb2phy";
+ 		reg = <0x07411000 0x180>,
+-- 
+1.9.1
+

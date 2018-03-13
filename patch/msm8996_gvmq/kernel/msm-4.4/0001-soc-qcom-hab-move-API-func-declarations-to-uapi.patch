@@ -1,7 +1,7 @@
-From af819c5f02b28970fe66c384f848a8ebab7d4259 Mon Sep 17 00:00:00 2001
+From 9240c45f77e66ff242aa2ecfc66d10d3ec7f04f1 Mon Sep 17 00:00:00 2001
 From: Yong Ding <yongding@codeaurora.org>
 Date: Fri, 1 Dec 2017 10:50:27 +0800
-Subject: [PATCH 2/4] soc: qcom: hab: move API func declarations to uapi.
+Subject: [PATCH 1/6] soc: qcom: hab: move API func declarations to uapi.
 
 This is the temp solution before user-space hab clients
 switch to use habmm.h in mm-hab.
