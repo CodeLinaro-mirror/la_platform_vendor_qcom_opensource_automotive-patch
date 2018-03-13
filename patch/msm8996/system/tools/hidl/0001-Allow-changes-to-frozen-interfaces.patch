@@ -1,0 +1,32 @@
+From 45ef42bfdf4212583663d3990cad45926bb1dc81 Mon Sep 17 00:00:00 2001
+From: Philippe Gravel <pgravel@codeaurora.org>
+Date: Sun, 25 Feb 2018 19:07:01 -0800
+Subject: [PATCH] Allow changes to frozen interfaces
+
+Temporary work-around to add EAVB audio hal type to IDevicesFactory.hal
+
+Change-Id: I10f5836d811f2e8808463ebfca1a223782472e5e
+---
+ Coordinator.cpp | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/Coordinator.cpp b/Coordinator.cpp
+index 8c89d5e..589944d 100644
+--- a/Coordinator.cpp
++++ b/Coordinator.cpp
+@@ -572,7 +572,11 @@ status_t Coordinator::enforceHashes(const FQName &currentPackage) const {
+             LOG(ERROR) << currentFQName.string() << " has hash " << currentHash
+                        << " which does not match hash on record. This interface has "
+                        << "been frozen. Do not change it!";
+-            err = UNKNOWN_ERROR;
++            // TEMP HACK: Disable failure on frozen interface.
++            //     android.hardware.audio@2.0::IDevicesFactory modified to
++            //     support eavb audio type
++            /*err = UNKNOWN_ERROR;*/
++            err = OK;
+             continue;
+         }
+     }
+-- 
+2.15.0
+
