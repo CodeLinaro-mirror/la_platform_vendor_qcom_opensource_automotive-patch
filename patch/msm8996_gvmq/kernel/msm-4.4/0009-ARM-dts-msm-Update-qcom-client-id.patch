@@ -1,0 +1,32 @@
+From 21936b60d8928c18273c1aa9ddc5a997e910a2e3 Mon Sep 17 00:00:00 2001
+From: Vivek Kumar <vivekuma@codeaurora.org>
+Date: Thu, 15 Mar 2018 16:32:22 +0530
+Subject: [PATCH] ARM: dts: msm: Update qcom,client id.
+
+Client id is updated. This change is needed for
+Multidisplay Support on LA GVM.
+
+Change-Id: I12296c5ebfdd3d6fd36d8c35694097a9aedb3810
+Signed-off-by: Vivek Kumar <vivekuma@codeaurora.org>
+---
+ arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
+index 7ee0675..bf1c998 100644
+--- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
++++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
+@@ -75,6 +75,10 @@
+ 	status = "okay";
+ };
+ 
++&sde_kms_hyp {
++        qcom,client-id = "7815";
++};
++
+ &reserved_memory {
+ 	pmem_shared: pmem_shared_region {
+ 		reg = <0 0xd0000000 0 0x30000000>;
+-- 
+1.9.1
+
