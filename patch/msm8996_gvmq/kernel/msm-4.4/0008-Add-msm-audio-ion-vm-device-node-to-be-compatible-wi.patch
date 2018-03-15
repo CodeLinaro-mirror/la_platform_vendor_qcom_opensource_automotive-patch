@@ -1,0 +1,31 @@
+From 5639b3a8637b75d8035e520b117390fd201575e6 Mon Sep 17 00:00:00 2001
+From: Suprith Malligere Shankaregowda <supgow@codeaurora.org>
+Date: Thu, 15 Mar 2018 11:39:13 +0530
+Subject: [PATCH 2/2] Add msm audio ion vm device node to be compatible with
+ virtualized audio ion platform driver on MSM8996 vplatform.
+
+Change-Id: I3723f0340286ffb11914ea54e079e329d6a62dbc
+---
+ arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
+index 7ee0675..87ddac3 100644
+--- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
++++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
+@@ -47,6 +47,12 @@
+ 		};
+ 	};
+ };
++&soc {
++        qcom,msm-audio-ion-vm {
++                compatible = "qcom,msm-audio-ion-vm";
++                qcom,smmu-enabled;
++        };
++};
+ #include "vplatform-lfv-msm8996-usb.dtsi"
+ 
+ &usb3 {
+-- 
+1.9.1
+

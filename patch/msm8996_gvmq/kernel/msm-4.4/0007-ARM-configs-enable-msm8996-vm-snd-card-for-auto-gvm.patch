@@ -1,0 +1,43 @@
+From b5102ca73cffd7f4611a54e2580d1a91edf66833 Mon Sep 17 00:00:00 2001
+From: Derek Chen <chenche@codeaurora.org>
+Date: Mon, 9 Oct 2017 02:13:06 -0400
+Subject: [PATCH 1/2] ARM: configs: enable msm8996 vm snd card for auto gvm
+
+Enable msm8996 vm sound card for virtualization
+support on auto gvm defconfigs.
+
+CRs-fixed: 2047379
+Signed-off-by: Derek Chen <chenche@codeaurora.org>
+Change-Id: I3f59bdcdec2f8a862bd81e769f015f1b0fdfed30
+---
+ arch/arm64/configs/msm-auto-gvm-perf_defconfig | 1 +
+ arch/arm64/configs/msm-auto-gvm_defconfig      | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/arch/arm64/configs/msm-auto-gvm-perf_defconfig b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
+index 6e6e691..dc653de 100644
+--- a/arch/arm64/configs/msm-auto-gvm-perf_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
+@@ -222,6 +222,7 @@ CONFIG_DRM=y
+ CONFIG_SOUND=y
+ CONFIG_SND=y
+ CONFIG_SND_SOC=y
++CONFIG_SND_SOC_MSM8996_VM=y
+ CONFIG_HIDRAW=y
+ CONFIG_UHID=y
+ CONFIG_HID_APPLE=y
+diff --git a/arch/arm64/configs/msm-auto-gvm_defconfig b/arch/arm64/configs/msm-auto-gvm_defconfig
+index ab25a96..563591b 100644
+--- a/arch/arm64/configs/msm-auto-gvm_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm_defconfig
+@@ -241,6 +241,7 @@ CONFIG_DRM=y
+ CONFIG_SOUND=y
+ CONFIG_SND=y
+ CONFIG_SND_SOC=y
++CONFIG_SND_SOC_MSM8996_VM=y
+ CONFIG_HIDRAW=y
+ CONFIG_UHID=y
+ CONFIG_HID_APPLE=y
+-- 
+1.9.1
+
