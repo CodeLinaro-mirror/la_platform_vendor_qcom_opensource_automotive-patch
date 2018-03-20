@@ -1,0 +1,79 @@
+From f6381f8aeb638473d54c7734f8ccd46677e6d6fe Mon Sep 17 00:00:00 2001
+From: Yanfei Zhou <zyanfei@codeaurora.org>
+Date: Tue, 20 Mar 2018 11:43:59 +0800
+Subject: [PATCH] msm8996_gvmq: Enable Bluetooth for Hypervisor
+
+Change-Id: I3d63ed672a649cf409cb161083389f5ac0903882
+Signed-off-by: Yanfei Zhou <zyanfei@codeaurora.org>
+---
+ BoardConfig.mk           | 5 ++---
+ fstab_non_AB_variant.qti | 1 +
+ manifest.xml             | 4 ++--
+ system.prop              | 2 +-
+ 4 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index b7c037b..8d2c57c 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -42,10 +42,9 @@ USE_CLANG_PLATFORM_BUILD := true
+ 
+ -include $(QCPATH)/common/msm8996_gvmq/BoardConfigVendor.mk
+ 
+-# TODO: Disabled BT for HYP
+ # Some framework code requires this to enable BT
+-#BOARD_HAVE_BLUETOOTH := true
+-#BOARD_BLUETOOTH_BDROID_BUILDCFG_INCLUDE_DIR := device/qcom/common
++BOARD_HAVE_BLUETOOTH := true
++BOARD_BLUETOOTH_BDROID_BUILDCFG_INCLUDE_DIR := device/qcom/common
+ 
+ USE_OPENGL_RENDERER := true
+ BOARD_USE_LEGACY_UI := true
+diff --git a/fstab_non_AB_variant.qti b/fstab_non_AB_variant.qti
+index 9497a09..4d3b67c 100644
+--- a/fstab_non_AB_variant.qti
++++ b/fstab_non_AB_variant.qti
+@@ -9,4 +9,5 @@
+ 
+  /dev/block/vdb /data ext4 rw wait
+  /dev/block/vdd /persist ext4 rw defaults
++ /dev/block/vdg /bt_firmware vfat ro defaults
+  /dev/block/vde /cache ext4 rw defaults
+diff --git a/manifest.xml b/manifest.xml
+index e9598c1..4b2a59f 100644
+--- a/manifest.xml
++++ b/manifest.xml
+@@ -167,7 +167,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+             <instance>legacy/0</instance>
+         </interface>
+     </hal>
+-    <!-- hal format="hidl">
++    <hal format="hidl">
+         <name>android.hardware.bluetooth</name>
+         <transport>hwbinder</transport>
+         <version>1.0</version>
+@@ -175,7 +175,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+             <name>IBluetoothHci</name>
+             <instance>default</instance>
+         </interface>
+-    </hal-->
++    </hal>
+     <hal format="hidl">
+         <name>com.qualcomm.qti.bluetooth_audio</name>
+         <transport>hwbinder</transport>
+diff --git a/system.prop b/system.prop
+index 291cc93..b108379 100644
+--- a/system.prop
++++ b/system.prop
+@@ -74,7 +74,7 @@ persist.data.mode=concurrent
+ persist.timed.enable=true
+ 
+ # system property for maximum number of HFP client connections
+-# bt.max.hfpclient.connections=1
++bt.max.hfpclient.connections=1
+ 
+ # System property for cabl
+ ro.qualcomm.cabl=2
+-- 
+1.9.1
+
