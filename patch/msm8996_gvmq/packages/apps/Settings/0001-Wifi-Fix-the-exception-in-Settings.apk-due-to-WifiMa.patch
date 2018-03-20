@@ -1,0 +1,52 @@
+From 782936d00154b94c22f62cbe91f21bc706f7b81c Mon Sep 17 00:00:00 2001
+From: Yanfei Zhou <zyanfei@codeaurora.org>
+Date: Tue, 20 Mar 2018 12:09:28 +0800
+Subject: [PATCH] Wifi: Fix the exception in Settings.apk due to WifiManager
+ NULL
+
+* Issue Descrption
+The issue is exposed when user try to enter Setting UI. And it's found out that
+user can't touch the screen at all when the issue occurs.
+ddThe logcat shows the exception below
+
+* Reason
+(1) The exception is exposed when WiFi is excluded.
+
+E.g. WifiManager is NULL if the floating patch "0001-8996-GVMQ-Temp-WIFI-changes-W.R.T-to-OMR1.patch" is applied,
+which is under "vendor\qcom\opensource\automotive-patch\patch\msm8996_gvmq\frameworks\base".
+
+* Resolution
+(1) Add NULL pointer check before calling "mWifiManager.isWifiApEnabled()",
+although we can revoke the floating patch to include WiFi so that the exception issue can be solved.
+
+Change-Id: I2e4ff525b3f6b5eed4ca8ecb03901b1e8cb75605
+Signed-off-by: Yanfei Zhou <zyanfei@codeaurora.org>
+---
+ src/com/android/settings/dashboard/conditional/HotspotCondition.java | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/com/android/settings/dashboard/conditional/HotspotCondition.java b/src/com/android/settings/dashboard/conditional/HotspotCondition.java
+index 4ddf47c..9558af2 100644
+--- a/src/com/android/settings/dashboard/conditional/HotspotCondition.java
++++ b/src/com/android/settings/dashboard/conditional/HotspotCondition.java
+@@ -49,7 +49,7 @@ public class HotspotCondition extends Condition {
+ 
+     @Override
+     public void refreshState() {
+-        boolean wifiTetherEnabled = mWifiManager.isWifiApEnabled();
++        boolean wifiTetherEnabled = (mWifiManager != null) ? mWifiManager.isWifiApEnabled() : false;
+         setActive(wifiTetherEnabled);
+     }
+ 
+@@ -69,7 +69,7 @@ public class HotspotCondition extends Condition {
+     }
+ 
+     private String getSsid() {
+-        WifiConfiguration wifiConfig = mWifiManager.getWifiApConfiguration();
++        WifiConfiguration wifiConfig = (mWifiManager != null) ? mWifiManager.getWifiApConfiguration() : null;
+         if (wifiConfig == null) {
+             return mManager.getContext().getString(
+                     com.android.internal.R.string.wifi_tether_configure_ssid_default);
+-- 
+1.9.1
+

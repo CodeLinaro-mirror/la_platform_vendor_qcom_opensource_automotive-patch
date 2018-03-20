@@ -1,0 +1,76 @@
+From 05308a9b735c709db1126e9269fe2eb254f08398 Mon Sep 17 00:00:00 2001
+From: Yanfei Zhou <zyanfei@codeaurora.org>
+Date: Wed, 10 Jan 2018 12:20:23 +0800
+Subject: [PATCH] 8996-GVMQ: Enable Wlan
+
+Change-Id: I3d9c93db2becb981f8db72421492ca98815dfc69
+Signed-off-by: Yanfei Zhou <zyanfei@codeaurora.org>
+---
+ AndroidBoard.mk                                        |  2 +-
+ fstab_non_AB_variant.qti                               |  1 +
+ init.target.rc                                         |  5 ++---
+ overlay/frameworks/base/core/res/res/values/config.xml | 11 +++++++++++
+ 4 files changed, 15 insertions(+), 4 deletions(-)
+
+diff --git a/AndroidBoard.mk b/AndroidBoard.mk
+index 9e93291..af7bb61 100644
+--- a/AndroidBoard.mk
++++ b/AndroidBoard.mk
+@@ -117,7 +117,7 @@ include $(BUILD_PREBUILT)
+ #LOCAL_SRC_FILES    := $(LOCAL_MODULE)
+ #include $(BUILD_PREBUILT)
+ 
+-ifeq ($(strip $(BOARD_HAS_QCOM_WLAN)),false)
++ifeq ($(strip $(BOARD_HAS_QCOM_WLAN)),true)
+ include $(CLEAR_VARS)
+ LOCAL_MODULE       := wpa_supplicant_overlay.conf
+ LOCAL_MODULE_TAGS  := optional
+diff --git a/fstab_non_AB_variant.qti b/fstab_non_AB_variant.qti
+index 9497a09..e8d0b1a 100644
+--- a/fstab_non_AB_variant.qti
++++ b/fstab_non_AB_variant.qti
+@@ -10,3 +10,4 @@
+  /dev/block/vdb /data ext4 rw wait
+  /dev/block/vdd /persist ext4 rw defaults
+  /dev/block/vde /cache ext4 rw defaults
++ /dev/block/vdf /firmware vfat rw defaults
+diff --git a/init.target.rc b/init.target.rc
+index ede3bf2..3b757e6 100644
+--- a/init.target.rc
++++ b/init.target.rc
+@@ -113,10 +113,9 @@ on boot
+ # start Neutrino ethernet driver
+     insmod /system/lib/modules/DWC_ETH_QOS.ko
+ 
+-#TODO: Disabled WLAN for Hypervisor, will be enabled once virtual is ready
+ #Load WLAN driver
+-   # insmod /vendor/lib/modules/qca_cld/qca_cld_wlan.ko
+-   # setprop wlan.driver.status "ok"
++   insmod /vendor/lib/modules/qca_cld3/qca_cld3_wlan.ko
++   setprop wlan.driver.status "ok"
+ 
+ #start camera server as daemon
+ service qcamerasvr /system/vendor/bin/mm-qcamera-daemon
+diff --git a/overlay/frameworks/base/core/res/res/values/config.xml b/overlay/frameworks/base/core/res/res/values/config.xml
+index 74cbc9d..f03310c 100644
+--- a/overlay/frameworks/base/core/res/res/values/config.xml
++++ b/overlay/frameworks/base/core/res/res/values/config.xml
+@@ -30,4 +30,15 @@
+ <resources>
+    <!-- Operating volatage for bluetooth controller. 0 by default-->
+    <integer translatable="false" name="config_bluetooth_operating_voltage_mv">3300</integer>
++
++   <!-- List of regexpressions describing the interface (if any) that represent tetherable
++          Wifi interfaces.  If the device doesn't want to support tethering over Wifi this
++          should be empty.  An example would be "softap.*" -->
++   <string-array translatable="false" name="config_tether_wifi_regexs">
++       <item>"wigig0"</item>
++       <item>"softap0"</item>
++   </string-array>
++
++   <!-- Boolean indicating wifi disconnect only on initial IpReachability lost -->
++   <bool translatable="false" name="config_wifi_disconnect_only_on_initial_ipreachability">true</bool>
+ </resources>
+-- 
+1.9.1
+
