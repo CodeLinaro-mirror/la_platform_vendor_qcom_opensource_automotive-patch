@@ -1,0 +1,44 @@
+From 64613d1ac04c3e62281ac2570e1abda6d5257879 Mon Sep 17 00:00:00 2001
+From: Vivek Kumar <vivekuma@codeaurora.org>
+Date: Fri, 23 Mar 2018 16:36:27 +0530
+Subject: [PATCH] Floating Patch: Disable CONFIG_USB_CONFIG
+
+To enable adb connect, CONFIG_USB_CONFIG
+is disabled
+
+Change-Id: I8cff7749c784a696747d28029ddcd7b415afa40c
+Signed-off-by: Vivek Kumar <vivekuma@codeaurora.org>
+---
+ arch/arm64/configs/msm-auto-gvm-perf_defconfig | 2 +-
+ arch/arm64/configs/msm-auto-gvm_defconfig      | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/configs/msm-auto-gvm-perf_defconfig b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
+index 74baa3f..e5e2b47 100644
+--- a/arch/arm64/configs/msm-auto-gvm-perf_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
+@@ -274,7 +274,7 @@ CONFIG_MSM_QUSB_PHY=y
+ CONFIG_USB_ULPI=y
+ CONFIG_USB_GADGET=y
+ CONFIG_USB_GADGET_VBUS_DRAW=500
+-CONFIG_USB_CONFIGFS=y
++#CONFIG_USB_CONFIGFS=y
+ CONFIG_USB_CONFIGFS_SERIAL=y
+ CONFIG_USB_CONFIGFS_NCM=y
+ CONFIG_USB_CONFIGFS_ECM=y
+diff --git a/arch/arm64/configs/msm-auto-gvm_defconfig b/arch/arm64/configs/msm-auto-gvm_defconfig
+index 5fe04ba..d7e516e 100644
+--- a/arch/arm64/configs/msm-auto-gvm_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm_defconfig
+@@ -278,7 +278,7 @@ CONFIG_MSM_QUSB_PHY=y
+ CONFIG_USB_ULPI=y
+ CONFIG_USB_GADGET=y
+ CONFIG_USB_GADGET_VBUS_DRAW=500
+-CONFIG_USB_CONFIGFS=y
++#CONFIG_USB_CONFIGFS=y
+ CONFIG_USB_CONFIGFS_SERIAL=y
+ CONFIG_USB_CONFIGFS_NCM=y
+ CONFIG_USB_CONFIGFS_ECM=y
+-- 
+1.9.1
+
