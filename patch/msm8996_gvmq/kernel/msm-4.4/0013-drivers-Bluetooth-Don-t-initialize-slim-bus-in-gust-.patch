@@ -1,0 +1,34 @@
+From 6866a711953ba723ca86782b9826cf947a4d7a7b Mon Sep 17 00:00:00 2001
+From: Yanfei Zhou <zyanfei@codeaurora.org>
+Date: Thu, 22 Mar 2018 21:08:05 +0800
+Subject: [PATCH] drivers: Bluetooth: Don't initialize slim bus in gust VM
+
+slim bus feature is not supported in guest VM
+Use " CONFIG_MSM_GVM_QUIN" to isolate slim bus related logic.
+Otherwise, kernel compilation will be failed
+
+Change-Id: I5d207de3e5145cf8c7e8c3a34506968f32d5a70b
+Signed-off-by: Yanfei Zhou <zyanfei@codeaurora.org>
+---
+ drivers/bluetooth/bluetooth-power.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/bluetooth/bluetooth-power.c b/drivers/bluetooth/bluetooth-power.c
+index 99c18e3..cf61d4a 100644
+--- a/drivers/bluetooth/bluetooth-power.c
++++ b/drivers/bluetooth/bluetooth-power.c
+@@ -690,9 +690,11 @@ static long bt_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+ 			BT_PWR_ERR("slim_dev is null\n");
+ 			return -EINVAL;
+ 		}
++#ifndef CONFIG_MSM_GVM_QUIN
+ 		ret = btfm_slim_hw_init(
+ 			bt_power_pdata->slim_dev->platform_data
+ 		);
++#endif
+ 		break;
+ 	case BT_CMD_PWR_CTRL:
+ 		pwr_cntrl = (int)arg;
+-- 
+1.9.1
+
