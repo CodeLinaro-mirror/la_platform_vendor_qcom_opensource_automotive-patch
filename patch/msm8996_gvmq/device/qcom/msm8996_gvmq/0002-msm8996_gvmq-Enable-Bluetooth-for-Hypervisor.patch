@@ -1,4 +1,4 @@
-From f6381f8aeb638473d54c7734f8ccd46677e6d6fe Mon Sep 17 00:00:00 2001
+From cc933159ff41e75356604a5e3a05a0324df5cd88 Mon Sep 17 00:00:00 2001
 From: Yanfei Zhou <zyanfei@codeaurora.org>
 Date: Tue, 20 Mar 2018 11:43:59 +0800
 Subject: [PATCH] msm8996_gvmq: Enable Bluetooth for Hypervisor
@@ -30,14 +30,14 @@ index b7c037b..8d2c57c 100644
  USE_OPENGL_RENDERER := true
  BOARD_USE_LEGACY_UI := true
 diff --git a/fstab_non_AB_variant.qti b/fstab_non_AB_variant.qti
-index 9497a09..4d3b67c 100644
+index 9497a09..b6e6716 100644
 --- a/fstab_non_AB_variant.qti
 +++ b/fstab_non_AB_variant.qti
 @@ -9,4 +9,5 @@
  
   /dev/block/vdb /data ext4 rw wait
   /dev/block/vdd /persist ext4 rw defaults
-+ /dev/block/vdg /bt_firmware vfat ro defaults
++ /dev/block/vdh /bt_firmware vfat ro defaults
   /dev/block/vde /cache ext4 rw defaults
 diff --git a/manifest.xml b/manifest.xml
 index e9598c1..4b2a59f 100644
