@@ -1,0 +1,136 @@
+From 743c2340e6ccf9505bdf3655e9763b5260d3bbad Mon Sep 17 00:00:00 2001
+From: Philippe Gravel <pgravel@codeaurora.org>
+Date: Tue, 13 Mar 2018 13:23:51 -0700
+Subject: [PATCH] Add eavb audio policy configuration
+
+Change-Id: I7ec555100876cbebd4c7c7e51be96f9670317fd6
+---
+ configs/msm8996/audio_policy_configuration.xml     |  9 +--
+ .../msm8996/eavb_audio_policy_configuration.xml    | 66 ++++++++++++++++++++++
+ configs/msm8996/msm8996.mk                         |  3 +-
+ 3 files changed, 71 insertions(+), 7 deletions(-)
+ create mode 100644 configs/msm8996/eavb_audio_policy_configuration.xml
+
+diff --git a/configs/msm8996/audio_policy_configuration.xml b/configs/msm8996/audio_policy_configuration.xml
+index 94d2fbf..78e7793 100644
+--- a/configs/msm8996/audio_policy_configuration.xml
++++ b/configs/msm8996/audio_policy_configuration.xml
+@@ -206,10 +206,6 @@
+                     <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
+                              samplingRates="8000,11025,16000,22050,32000,44100,48000,64000,88200,96000,128000,176400,192000" channelMasks="dynamic"/>
+                 </devicePort>
+-                <devicePort tagName="Proxy" type="AUDIO_DEVICE_OUT_PROXY" role="sink">
+-                    <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
+-                             samplingRates="8000,11025,16000,22050,32000,44100,48000,64000,88200,96000,128000,176400,192000" channelMasks="dynamic"/>
+-                </devicePort>
+                 <devicePort tagName="FM" type="AUDIO_DEVICE_OUT_FM" role="sink">
+                     <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
+                              samplingRates="48000" channelMasks="AUDIO_CHANNEL_OUT_MONO,AUDIO_CHANNEL_OUT_STEREO"/>
+@@ -258,8 +254,6 @@
+                        sources="primary output,raw,deep_buffer,direct_pcm,compressed_offload,voip_rx"/>
+                 <route type="mix" sink="HDMI"
+                        sources="multichannel"/>
+-                <route type="mix" sink="Proxy"
+-                       sources="primary output,raw,deep_buffer,multichannel,direct_pcm,compressed_offload"/>
+                 <route type="mix" sink="FM"
+                        sources="primary output"/>
+                 <route type="mix" sink="BT SCO All"
+@@ -287,6 +281,9 @@
+         <!-- Remote Submix Audio HAL -->
+         <xi:include href="/vendor/etc/r_submix_audio_policy_configuration.xml"/>
+ 
++        <!-- eAVB Audio HAL -->
++        <xi:include href="/vendor/etc/eavb_audio_policy_configuration.xml"/>
++
+     </modules>
+     <!-- End of Modules section -->
+ 
+diff --git a/configs/msm8996/eavb_audio_policy_configuration.xml b/configs/msm8996/eavb_audio_policy_configuration.xml
+new file mode 100644
+index 0000000..74b8a9e
+--- /dev/null
++++ b/configs/msm8996/eavb_audio_policy_configuration.xml
+@@ -0,0 +1,66 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!--
++    Copyright (c) 2018, The Linux Foundation. All rights reserved.
++
++    Redistribution and use in source and binary forms, with or without
++    modification, are permitted provided that the following conditions are
++    met:
++        * Redistributions of source code must retain the above copyright
++          notice, this list of conditions and the following disclaimer.
++        * Redistributions in binary form must reproduce the above
++          copyright notice, this list of conditions and the following
++          disclaimer in the documentation and/or other materials provided
++          with the distribution.
++        * Neither the name of The Linux Foundation nor the names of its
++          contributors may be used to endorse or promote products derived
++          from this software without specific prior written permission.
++
++    THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
++    WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
++    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
++    ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
++    BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
++    CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
++    SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
++    BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
++    WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
++    OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
++    IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++-->
++<module name="eavb" halVersion="2.0">
++    <attachedDevices>
++        <item>eAVB Out</item>
++        <item>eAVB In</item>
++    </attachedDevices>
++    <defaultOutputDevice>eAVB Out</defaultOutputDevice>
++    <mixPorts>
++        <mixPort name="eavb output" role="source" flags="AUDIO_OUTPUT_FLAG_PRIMARY">
++            <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
++                     samplingRates="48000"
++                     channelMasks="AUDIO_CHANNEL_OUT_STEREO"/>
++        </mixPort>
++        <mixPort name="eavb input" role="sink">
++            <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
++                     samplingRates="48000"
++                     channelMasks="AUDIO_CHANNEL_IN_STEREO"/>
++        </mixPort>
++    </mixPorts>
++    <devicePorts>
++        <devicePort tagName="eAVB Out" type="AUDIO_DEVICE_OUT_PROXY" role="sink" address="skt_name=eavb_out_1">
++            <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
++                     samplingRates="48000"
++                     channelMasks="AUDIO_CHANNEL_OUT_STEREO"/>
++        </devicePort>
++        <devicePort tagName="eAVB In" type="AUDIO_DEVICE_IN_PROXY" role="source" address="skt_name=eavb_in_1">
++            <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
++                     samplingRates="48000"
++                     channelMasks="AUDIO_CHANNEL_IN_STEREO"/>
++        </devicePort>
++    </devicePorts>
++    <routes>
++        <route type="mix" sink="eAVB Out"
++               sources="eavb output"/>
++        <route type="mix" sink="eavb input"
++               sources="eAVB In"/>
++    </routes>
++</module>
+diff --git a/configs/msm8996/msm8996.mk b/configs/msm8996/msm8996.mk
+index bcb2a8d..d975e70 100644
+--- a/configs/msm8996/msm8996.mk
++++ b/configs/msm8996/msm8996.mk
+@@ -99,7 +99,8 @@ PRODUCT_COPY_FILES += \
+ ifeq ($(USE_XML_AUDIO_POLICY_CONF), 1)
+ ifneq ($(TARGET_USES_AOSP_FOR_AUDIO), true)
+ PRODUCT_COPY_FILES += \
+-    $(TOPDIR)hardware/qcom/audio/configs/msm8996/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/audio_policy_configuration.xml
++    $(TOPDIR)hardware/qcom/audio/configs/msm8996/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/audio_policy_configuration.xml \
++    $(TOPDIR)hardware/qcom/audio/configs/msm8996/eavb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/eavb_audio_policy_configuration.xml
+ endif
+ PRODUCT_COPY_FILES += \
+     $(TOPDIR)hardware/qcom/audio/configs/common/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
+-- 
+2.15.0
+

@@ -1,0 +1,25 @@
+From 01513572064bb656ef2aee28217467716626cee4 Mon Sep 17 00:00:00 2001
+From: Philippe Gravel <pgravel@codeaurora.org>
+Date: Mon, 5 Mar 2018 10:34:11 -0800
+Subject: [PATCH] Add eavb audio hal type
+
+Change-Id: I8c08b885163a780961ca9b05218996acf230fff6
+---
+ audio/include/system/audio.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/audio/include/system/audio.h b/audio/include/system/audio.h
+index 44343de3..13e97026 100644
+--- a/audio/include/system/audio.h
++++ b/audio/include/system/audio.h
+@@ -982,6 +982,7 @@ __END_DECLS
+ #define AUDIO_HARDWARE_MODULE_ID_REMOTE_SUBMIX "r_submix"
+ #define AUDIO_HARDWARE_MODULE_ID_CODEC_OFFLOAD "codec_offload"
+ #define AUDIO_HARDWARE_MODULE_ID_STUB "stub"
++#define AUDIO_HARDWARE_MODULE_ID_EAVB "eavb"
+ 
+ /**
+  * Parameter definitions.
+-- 
+2.15.0
+
