@@ -1,0 +1,86 @@
+From 179b4d9ed01fa43686824b0033ba6692f1079186 Mon Sep 17 00:00:00 2001
+From: Vijaykumar Badiger <vbadig@codeaurora.org>
+Date: Tue, 20 Mar 2018 14:44:10 -0700
+Subject: [PATCH] sepolicy: update sepolicy for vehicle hal
+
+Remove duplicate entry for tlocd.
+
+Change-Id: I46a313546d6f5b02a136d01cac0ba97ca13888d8
+---
+ vendor/msm8996/file_contexts |  3 +--
+ vendor/msm8996/tlocd.te      | 48 --------------------------------------------
+ 2 files changed, 1 insertion(+), 50 deletions(-)
+ delete mode 100644 vendor/msm8996/tlocd.te
+
+diff --git a/vendor/msm8996/file_contexts b/vendor/msm8996/file_contexts
+index 4564782..9e8441e 100644
+--- a/vendor/msm8996/file_contexts
++++ b/vendor/msm8996/file_contexts
+@@ -85,9 +85,8 @@
+ ###################################
+ # System files
+ #
+-/system/bin/tloc_daemon u:object_r:tlocd_exec:s0
+ /(vendor|system/vendor)/bin/seccamd u:object_r:seccamd_exec:s0
+-/(vendor|system/vendor)/bin/hw/android\.hardware\.automotive\.vehicle@2\.0-hal-service          u:object_r:hal_automotive_vehicle_qti_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor.qti.hardware.automotive.vehicle@1\.0-service          u:object_r:hal_automotive_vehicle_qti_exec:s0
+ 
+ ###################################
+ # sysfs files
+diff --git a/vendor/msm8996/tlocd.te b/vendor/msm8996/tlocd.te
+deleted file mode 100644
+index 61e7d91..0000000
+--- a/vendor/msm8996/tlocd.te
++++ /dev/null
+@@ -1,48 +0,0 @@
+-# Copyright (c) 2015, The Linux Foundation. All rights reserved.
+-#
+-# Redistribution and use in source and binary forms, with or without
+-# modification, are permitted provided that the following conditions are
+-# met:
+-#     * Redistributions of source code must retain the above copyright
+-#       notice, this list of conditions and the following disclaimer.
+-#     * Redistributions in binary form must reproduce the above
+-#       copyright notice, this list of conditions and the following
+-#       disclaimer in the documentation and/or other materials provided
+-#       with the distribution.
+-#     * Neither the name of The Linux Foundation nor the names of its
+-#       contributors may be used to endorse or promote products derived
+-#       from this software without specific prior written permission.
+-#
+-# THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+-# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+-# ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+-# BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+-# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+-# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+-# BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+-# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+-# OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+-# IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+-
+-type tlocd, domain;
+-type tlocd_exec, exec_type, vendor_file_type, file_type;
+-
+-#init_daemon_domain(tlocd)
+-
+-# Allow interracting with tlocd directory
+-allow tlocd tlocd_data_file:dir create_dir_perms;
+-allow tlocd tlocd_data_file:file create_file_perms;
+-
+-# Allow interracting with qseecom
+-allow tlocd tee_device:chr_file rw_file_perms;
+-
+-# Allow interracting with trust-zone
+-r_dir_file(tlocd, firmware_file)
+-
+-# Allow interracting with nqs fifos
+-allow tlocd tlocd_data_file:fifo_file create_file_perms;
+-
+-#Allow access MODEM
+-allow tlocd self:socket create_socket_perms_no_ioctl;
+-qmux_socket(tlocd);
+-- 
+1.9.1
+

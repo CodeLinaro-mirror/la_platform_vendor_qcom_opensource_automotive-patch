@@ -1,0 +1,32 @@
+From 893ef67bafd40bc855d6178b2217d25607772ac7 Mon Sep 17 00:00:00 2001
+From: Rajiv Ranjan <rrajiv@codeaurora.org>
+Date: Tue, 27 Feb 2018 16:49:28 +0530
+Subject: [PATCH] sepolicy: Allow hostapd to access/write /data/vendor/
+ partition
+
+While turning on SAP, conf file is created in /data/vendor/wifi/hostapd
+. selinux permission is added to create files under the same path.
+
+Change-Id: Ic00d56887fcc703955059276380ea13dbdf240e1
+CRs-Fixed: 2195908
+
+Conflicts:
+	vendor/hal_wifi_hostapd_default.te
+---
+ vendor/hal_wifi_hostapd_default.te | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/vendor/hal_wifi_hostapd_default.te b/vendor/hal_wifi_hostapd_default.te
+index 1e0dcb8..68c58d6 100644
+--- a/vendor/hal_wifi_hostapd_default.te
++++ b/vendor/hal_wifi_hostapd_default.te
+@@ -9,4 +9,5 @@ net_domain(hal_wifi_hostapd_default)
+ # Allow hostapd to access it's data folder
+ allow hal_wifi_hostapd_default hostapd_data_file:dir create_dir_perms;
+ allow hal_wifi_hostapd_default hostapd_data_file:file create_file_perms;
+-allow hal_wifi_hostapd_default hostapd_data_file:sock_file create_file_perms;
++allow hal_wifi_hostapd_default wifi_vendor_data_file:dir rw_dir_perms;
++allow hal_wifi_hostapd_default wifi_vendor_data_file:file create_file_perms;
+-- 
+1.9.1
+

@@ -1,0 +1,35 @@
+From 4f5732a7dd8629b30508653266a6a1bd632a03e8 Mon Sep 17 00:00:00 2001
+From: Kiran Sunilrao Khatke <c-kkhatk@codeaurora.org>
+Date: Tue, 27 Mar 2018 17:17:20 -0700
+Subject: [PATCH] car_navigation_bar.xml - Add BT Audio App
+
+Change-Id: I4dcb6d293f2c1de031d51e35c2060095daee14ca
+---
+ packages/SystemUI/res/layout/car_navigation_bar.xml | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/packages/SystemUI/res/layout/car_navigation_bar.xml b/packages/SystemUI/res/layout/car_navigation_bar.xml
+index 9ff16a2..123e2bb 100644
+--- a/packages/SystemUI/res/layout/car_navigation_bar.xml
++++ b/packages/SystemUI/res/layout/car_navigation_bar.xml
+@@ -56,6 +56,17 @@
+             android:paddingLeft="30dp"
+             android:paddingRight="30dp"
+         />
++        <com.android.systemui.statusbar.car.CarFacetButton
++            android:id="@+id/music_nav"
++            android:layout_height="match_parent"
++            android:layout_width="wrap_content"
++            systemui:intent="intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x14000000;package=com.android.support.car.lenspicker;end"
++            systemui:icon="@drawable/car_ic_music"
++            systemui:categories="android.intent.category.APP_MUSIC"
++            android:background="?android:attr/selectableItemBackground"
++            android:paddingLeft="20dp"
++            android:paddingRight="20dp"
++        />
+     </LinearLayout>
+ 
+     <LinearLayout
+-- 
+1.9.1
+

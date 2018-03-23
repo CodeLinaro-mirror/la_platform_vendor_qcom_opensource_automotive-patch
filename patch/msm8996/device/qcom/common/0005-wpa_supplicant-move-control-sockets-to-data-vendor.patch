@@ -1,0 +1,42 @@
+From 2a75ced270190ebd75bcfe9ea6b80495280aaa79 Mon Sep 17 00:00:00 2001
+From: Srinivas Girigowda <sgirigow@codeaurora.org>
+Date: Sat, 24 Feb 2018 22:22:39 -0800
+Subject: [PATCH 3/4] wpa_supplicant: move control sockets to /data/vendor
+
+Treble compliance.
+
+Bug: 70228425
+Bug: 70393317
+Change-Id: I108f07a35836d3cfe033e4bff1d9b29efb80e145
+CRs-Fixed: 2195448
+---
+ rootdir/etc/init.qcom.rc | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/rootdir/etc/init.qcom.rc b/rootdir/etc/init.qcom.rc
+index a327443..8fd0b13 100644
+--- a/rootdir/etc/init.qcom.rc
++++ b/rootdir/etc/init.qcom.rc
+@@ -255,8 +255,9 @@ on post-fs-data
+     mkdir /data/vendor/wifi/wpa_supplicant 0770 wifi wifi
+     mkdir /data/vendor/wifi/wigig_hostapd 0770 wifi wifi
+     mkdir /data/misc/wifi 0770 wifi wifi
+-    mkdir /data/misc/wifi/sockets 0770 wifi wifi
+     mkdir /data/misc/wifi/wpa_supplicant 0770 wifi wifi
++    mkdir /data/vendor/wifi/wpa 0770 wifi wifi
++    mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
+     mkdir /data/misc/dhcp 0777 dhcp dhcp
+     chown dhcp dhcp /data/misc/dhcp
+ 
+@@ -673,7 +674,7 @@ service amp_unload /system/vendor/bin/amploader -u
+     oneshot
+ 
+ service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
+-    -O/data/misc/wifi/sockets -puse_p2p_group_interface=1 -dd \
++    -O/data/vendor/wifi/wpa/sockets -puse_p2p_group_interface=1 -dd \
+     -g@android:wpa_wlan0
+ #   we will start as root and wpa_supplicant will switch to user wifi
+ #   after setting up the capabilities required for WEXT
+-- 
+1.9.1
+

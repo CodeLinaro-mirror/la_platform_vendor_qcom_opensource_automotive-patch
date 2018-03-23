@@ -1,0 +1,31 @@
+From 758ebb5968d9e0529623ca4b456b86858ccea0eb Mon Sep 17 00:00:00 2001
+From: Srinivas Narne <snarne@codeaurora.org>
+Date: Thu, 15 Mar 2018 13:10:21 -0700
+Subject: [PATCH] Revert "Enforce specifying sdk/private for apps."
+
+This reverts commit b88c0e04f86caa3ff7c3d4c7d0be65d9bf84fc7c.
+
+Change-Id: I6ffad891c12aeb12e6e3628caabe60c5b9809608
+---
+ core/sdk_check.mk | 5 -----
+ 1 file changed, 5 deletions(-)
+
+diff --git a/core/sdk_check.mk b/core/sdk_check.mk
+index c09fc7c..49ea2a8 100644
+--- a/core/sdk_check.mk
++++ b/core/sdk_check.mk
+@@ -8,11 +8,6 @@
+ 
+ whitelisted_modules := framework-res__auto_generated_rro
+ 
+-
+-ifeq (,$(JAVA_SDK_ENFORCEMENT_ERROR))
+-  JAVA_SDK_ENFORCEMENT_ERROR := APPS
+-endif
+-
+ ifeq ($(LOCAL_SDK_VERSION)$(LOCAL_PRIVATE_PLATFORM_APIS),)
+   ifeq (,$(filter $(LOCAL_MODULE),$(whitelisted_modules)))
+     ifneq ($(JAVA_SDK_ENFORCEMENT_WARNING)$(JAVA_SDK_ENFORCEMENT_ERROR),)
+-- 
+1.9.1
+

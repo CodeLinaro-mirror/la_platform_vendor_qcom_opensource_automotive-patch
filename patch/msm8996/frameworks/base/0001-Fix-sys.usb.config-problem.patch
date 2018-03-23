@@ -1,0 +1,32 @@
+From 9bf2085a4478e44587845822804c06793d215ae2 Mon Sep 17 00:00:00 2001
+From: Srinivas Narne <snarne@codeaurora.org>
+Date: Wed, 28 Feb 2018 17:02:02 -0800
+Subject: [PATCH] Fix sys.usb.config problem
+
+sys.usb.config is set to adb at boot_complete.
+Fix this by using SystemProperties.get() instead of
+getChargingFunctions().
+
+Change-Id: I78775e5138c5bff2f306dfc81133c48e1ce29c2a
+---
+ services/usb/java/com/android/server/usb/UsbDeviceManager.java | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/services/usb/java/com/android/server/usb/UsbDeviceManager.java b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+index ef0780a..93dfafd 100644
+--- a/services/usb/java/com/android/server/usb/UsbDeviceManager.java
++++ b/services/usb/java/com/android/server/usb/UsbDeviceManager.java
+@@ -1556,6 +1556,10 @@ public class UsbDeviceManager implements ActivityManagerInternal.ScreenObserver
+             mCurrentFunctions = usbFunctions;
+             if (functions == null || applyAdbFunction(functions)
+                     .equals(UsbManager.USB_FUNCTION_NONE)) {
++                functions = getSystemProperty(getPersistProp(true),
++                            UsbManager.USB_FUNCTION_NONE);
++
++                if (functions.equals(UsbManager.USB_FUNCTION_NONE))
+                 functions = UsbManager.usbFunctionsToString(getChargingFunctions());
+             }
+             functions = applyAdbFunction(functions);
+-- 
+1.9.1
+
