@@ -1,0 +1,186 @@
+From c7c32a0bde9d177c6811bc60bc6cf75b84de35ab Mon Sep 17 00:00:00 2001
+From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
+Date: Wed, 21 Feb 2018 12:35:41 +0530
+Subject: [PATCH] 8996:MtMd - InputFlinger, DisplayManager changes
+
+    To support Multitouch automotive feature, these source changes
+    required to update to support
+    New view port to support tertiary display,
+    Input Device mapping to a particular view port.
+
+Change-Id: Ib78795c683a9d97e502484d2335d7cdb7407d8ac
+---
+ .../hardware/input/InputManagerInternal.java       |  4 +++
+ .../server/display/DisplayManagerService.java      | 11 +++++++-
+ .../android/server/input/InputManagerService.java  | 31 ++++++++++++++++++++++
+ ...om_android_server_input_InputManagerService.cpp |  5 ++++
+ 4 files changed, 50 insertions(+), 1 deletion(-)
+
+diff --git a/core/java/android/hardware/input/InputManagerInternal.java b/core/java/android/hardware/input/InputManagerInternal.java
+index 4ea0f55..7812c00 100644
+--- a/core/java/android/hardware/input/InputManagerInternal.java
++++ b/core/java/android/hardware/input/InputManagerInternal.java
+@@ -39,6 +39,10 @@ public abstract class InputManagerInternal {
+     public abstract void setDisplayViewports(DisplayViewport defaultViewport,
+             DisplayViewport externalTouchViewport, List<DisplayViewport> virtualTouchViewports);
+ 
++    public abstract void setDisplayViewports(DisplayViewport defaultViewport,
++            DisplayViewport externalTouchViewport, DisplayViewport tertiaryTouchViewport,
++            List<DisplayViewport> virtualTouchViewports);
++
+     /**
+      * Called by the power manager to tell the input manager whether it should start
+      * watching for wake events.
+diff --git a/services/core/java/com/android/server/display/DisplayManagerService.java b/services/core/java/com/android/server/display/DisplayManagerService.java
+index 7d531b1..4dab5a0 100644
+--- a/services/core/java/com/android/server/display/DisplayManagerService.java
++++ b/services/core/java/com/android/server/display/DisplayManagerService.java
+@@ -223,6 +223,7 @@ public final class DisplayManagerService extends SystemService {
+     // input from an external source.  Used by the input system.
+     private final DisplayViewport mDefaultViewport = new DisplayViewport();
+     private final DisplayViewport mExternalTouchViewport = new DisplayViewport();
++    private final DisplayViewport mTertiaryTouchViewport = new DisplayViewport();
+     private final ArrayList<DisplayViewport> mVirtualTouchViewports = new ArrayList<>();
+ 
+     // Persistent data store for all internal settings maintained by the display manager service.
+@@ -239,6 +240,7 @@ public final class DisplayManagerService extends SystemService {
+     // input system.  May be used outside of the lock but only on the handler thread.
+     private final DisplayViewport mTempDefaultViewport = new DisplayViewport();
+     private final DisplayViewport mTempExternalTouchViewport = new DisplayViewport();
++    private final DisplayViewport mTempTertiaryTouchViewport = new DisplayViewport();
+     private final ArrayList<DisplayViewport> mTempVirtualTouchViewports = new ArrayList<>();
+ 
+     // The default color mode for default displays. Overrides the usual
+@@ -1087,6 +1089,7 @@ public final class DisplayManagerService extends SystemService {
+     private void clearViewportsLocked() {
+         mDefaultViewport.valid = false;
+         mExternalTouchViewport.valid = false;
++        mTertiaryTouchViewport.valid = false;
+         mVirtualTouchViewports.clear();
+     }
+ 
+@@ -1125,6 +1128,9 @@ public final class DisplayManagerService extends SystemService {
+         if (!mExternalTouchViewport.valid
+                 && info.touch == DisplayDeviceInfo.TOUCH_EXTERNAL) {
+             setViewportLocked(mExternalTouchViewport, display, device);
++        } else if (!mTertiaryTouchViewport.valid
++                && info.touch == DisplayDeviceInfo.TOUCH_EXTERNAL) {
++            setViewportLocked(mTertiaryTouchViewport, display, device);
+         }
+ 
+         if (info.touch == DisplayDeviceInfo.TOUCH_VIRTUAL && !TextUtils.isEmpty(info.uniqueId)) {
+@@ -1228,6 +1234,7 @@ public final class DisplayManagerService extends SystemService {
+             pw.println("  mNextNonDefaultDisplayId=" + mNextNonDefaultDisplayId);
+             pw.println("  mDefaultViewport=" + mDefaultViewport);
+             pw.println("  mExternalTouchViewport=" + mExternalTouchViewport);
++            pw.println("  mTertiaryTouchViewport=" + mTertiaryTouchViewport);
+             pw.println("  mVirtualTouchViewports=" + mVirtualTouchViewports);
+             pw.println("  mDefaultDisplayDefaultColorMode=" + mDefaultDisplayDefaultColorMode);
+             pw.println("  mSingleDisplayDemoMode=" + mSingleDisplayDemoMode);
+@@ -1341,6 +1348,7 @@ public final class DisplayManagerService extends SystemService {
+                     synchronized (mSyncRoot) {
+                         mTempDefaultViewport.copyFrom(mDefaultViewport);
+                         mTempExternalTouchViewport.copyFrom(mExternalTouchViewport);
++                        mTempTertiaryTouchViewport.copyFrom(mTertiaryTouchViewport);
+                         if (!mTempVirtualTouchViewports.equals(mVirtualTouchViewports)) {
+                           mTempVirtualTouchViewports.clear();
+                           for (DisplayViewport d : mVirtualTouchViewports) {
+@@ -1349,7 +1357,8 @@ public final class DisplayManagerService extends SystemService {
+                         }
+                     }
+                     mInputManagerInternal.setDisplayViewports(mTempDefaultViewport,
+-                            mTempExternalTouchViewport, mTempVirtualTouchViewports);
++                            mTempExternalTouchViewport, mTempTertiaryTouchViewport,
++                            mTempVirtualTouchViewports);
+                     break;
+                 }
+             }
+diff --git a/services/core/java/com/android/server/input/InputManagerService.java b/services/core/java/com/android/server/input/InputManagerService.java
+index fa9b107..7b1d40e 100644
+--- a/services/core/java/com/android/server/input/InputManagerService.java
++++ b/services/core/java/com/android/server/input/InputManagerService.java
+@@ -301,6 +301,7 @@ public class InputManagerService extends IInputManager.Stub
+     public static final int VIEWPORT_DEFAULT = 1;
+     public static final int VIEWPORT_EXTERNAL = 2;
+     public static final int VIEWPORT_VIRTUAL = 3;
++    public static final int VIEWPORT_TERTIARY = 4;
+ 
+     public static final int SW_LID_BIT = 1 << SW_LID;
+     public static final int SW_TABLET_MODE_BIT = 1 << SW_TABLET_MODE;
+@@ -435,6 +436,28 @@ public class InputManagerService extends IInputManager.Stub
+                 virtualTouchViewports.toArray(new DisplayViewport[0]));
+     }
+ 
++    private void setDisplayViewportsInternal(DisplayViewport defaultViewport,
++            DisplayViewport externalTouchViewport, DisplayViewport tertiaryTouchViewport,
++            List<DisplayViewport> virtualTouchViewports) {
++        if (defaultViewport.valid) {
++            setDisplayViewport(VIEWPORT_DEFAULT, defaultViewport);
++        }
++
++        if (externalTouchViewport.valid) {
++            setDisplayViewport(VIEWPORT_EXTERNAL, externalTouchViewport);
++        } else if (defaultViewport.valid) {
++            setDisplayViewport(VIEWPORT_EXTERNAL, defaultViewport);
++        }
++
++        if (tertiaryTouchViewport.valid) {
++            setDisplayViewport(VIEWPORT_TERTIARY, tertiaryTouchViewport);
++        } else if (defaultViewport.valid) {
++            setDisplayViewport(VIEWPORT_TERTIARY, defaultViewport);
++        }
++        nativeSetVirtualDisplayViewports(mPtr,
++                virtualTouchViewports.toArray(new DisplayViewport[0]));
++    }
++
+     private void setDisplayViewport(int viewportType, DisplayViewport viewport) {
+         nativeSetDisplayViewport(mPtr, viewportType,
+                 viewport.displayId, viewport.orientation,
+@@ -2370,6 +2393,14 @@ public class InputManagerService extends IInputManager.Stub
+         }
+ 
+         @Override
++        public void setDisplayViewports(DisplayViewport defaultViewport,
++                DisplayViewport externalTouchViewport, DisplayViewport tertiaryTouchViewport,
++                List<DisplayViewport> virtualTouchViewports) {
++            setDisplayViewportsInternal(defaultViewport, externalTouchViewport,
++                    tertiaryTouchViewport, virtualTouchViewports);
++        }
++
++        @Override
+         public boolean injectInputEvent(InputEvent event, int displayId, int mode) {
+             return injectInputEventInternal(event, displayId, mode);
+         }
+diff --git a/services/core/jni/com_android_server_input_InputManagerService.cpp b/services/core/jni/com_android_server_input_InputManagerService.cpp
+index 21300ed..a2d0356 100644
+--- a/services/core/jni/com_android_server_input_InputManagerService.cpp
++++ b/services/core/jni/com_android_server_input_InputManagerService.cpp
+@@ -276,6 +276,7 @@ private:
+         // Display size information.
+         DisplayViewport internalViewport;
+         DisplayViewport externalViewport;
++        DisplayViewport tertiaryViewport;
+         Vector<DisplayViewport> virtualViewports;
+ 
+         // System UI visibility.
+@@ -421,6 +422,8 @@ void NativeInputManager::setDisplayViewport(int32_t type, const DisplayViewport&
+             v = &mLocked.externalViewport;
+         } else if (viewportType == ViewportType::VIEWPORT_INTERNAL) {
+             v = &mLocked.internalViewport;
++        } else if (viewportType == ViewportType::VIEWPORT_TERTIARY) {
++            v = &mLocked.tertiaryViewport;
+         }
+ 
+         if (v != NULL && *v != viewport) {
+@@ -527,6 +530,8 @@ void NativeInputManager::getReaderConfiguration(InputReaderConfiguration* outCon
+                 mLocked.internalViewport);
+         outConfig->setPhysicalDisplayViewport(ViewportType::VIEWPORT_EXTERNAL,
+                 mLocked.externalViewport);
++        outConfig->setPhysicalDisplayViewport(ViewportType::VIEWPORT_TERTIARY,
++                mLocked.tertiaryViewport);
+         outConfig->setVirtualDisplayViewports(mLocked.virtualViewports);
+ 
+         outConfig->disabledDevices = mLocked.disabledInputDevices;
+-- 
+1.9.1
+
