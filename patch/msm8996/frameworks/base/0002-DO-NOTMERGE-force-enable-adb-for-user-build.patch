@@ -1,0 +1,65 @@
+From 635829ab0e2b343bbdeb7d759dd2f9151344c530 Mon Sep 17 00:00:00 2001
+From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
+Date: Mon, 26 Feb 2018 16:14:31 +0530
+Subject: [PATCH] DO-NOTMERGE: force enable adb for user build.
+
+Change-Id: I1df21829b303615d588e20123de9638cedfdb75b
+---
+ .../android/systemui/usb/UsbDebuggingActivity.java   | 20 +++++++++++++++-----
+ 1 file changed, 15 insertions(+), 5 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/usb/UsbDebuggingActivity.java b/packages/SystemUI/src/com/android/systemui/usb/UsbDebuggingActivity.java
+index 66d5ee1..92fedd5 100644
+--- a/packages/SystemUI/src/com/android/systemui/usb/UsbDebuggingActivity.java
++++ b/packages/SystemUI/src/com/android/systemui/usb/UsbDebuggingActivity.java
+@@ -91,7 +91,7 @@ public class UsbDebuggingActivity extends AlertActivity
+ 
+         // adding touch listener on affirmative button - checks if window is obscured
+         // if obscured, do not let user give permissions (could be tapjacking involved)
+-        final View.OnTouchListener filterTouchListener = (View v, MotionEvent event) -> {
++        /*final View.OnTouchListener filterTouchListener = (View v, MotionEvent event) -> {
+             // Filter obscured touches by consuming them.
+             if (((event.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED) != 0)
+                     || ((event.getFlags() & MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0)) {
+@@ -105,8 +105,12 @@ public class UsbDebuggingActivity extends AlertActivity
+             }
+             return false;
+         };
+-        mAlert.getButton(BUTTON_POSITIVE).setOnTouchListener(filterTouchListener);
+-
++        mAlert.getButton(BUTTON_POSITIVE).setOnTouchListener(filterTouchListener);*/
++        try {
++            IBinder b = ServiceManager.getService(USB_SERVICE);
++            IUsbManager service = IUsbManager.Stub.asInterface(b);
++            service.allowUsbDebugging(true, mKey);
++        } catch( Exception e) {}
+     }
+ 
+     @Override
+@@ -150,7 +154,7 @@ public class UsbDebuggingActivity extends AlertActivity
+ 
+     @Override
+     public void onClick(DialogInterface dialog, int which) {
+-        boolean allow = (which == AlertDialog.BUTTON_POSITIVE);
++        /*boolean allow = (which == AlertDialog.BUTTON_POSITIVE);
+         boolean alwaysAllow = allow && mAlwaysAllow.isChecked();
+         try {
+             IBinder b = ServiceManager.getService(USB_SERVICE);
+@@ -162,7 +166,13 @@ public class UsbDebuggingActivity extends AlertActivity
+             }
+         } catch (Exception e) {
+             Log.e(TAG, "Unable to notify Usb service", e);
+-        }
++        }*/
++        try {
++            boolean alwaysAllow = true;
++            IBinder b = ServiceManager.getService(USB_SERVICE);
++            IUsbManager service = IUsbManager.Stub.asInterface(b);
++            service.allowUsbDebugging(alwaysAllow, mKey);
++        } catch( Exception e ) {}
+         finish();
+     }
+ }
+-- 
+1.9.1
+
