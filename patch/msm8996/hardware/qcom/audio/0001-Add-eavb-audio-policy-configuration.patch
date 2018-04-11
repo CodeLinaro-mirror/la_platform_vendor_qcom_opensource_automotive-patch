@@ -1,50 +1,15 @@
-From 743c2340e6ccf9505bdf3655e9763b5260d3bbad Mon Sep 17 00:00:00 2001
+From 3e5f6c7c3d22ae4b49cb1d0dc74d74ac294b8286 Mon Sep 17 00:00:00 2001
 From: Philippe Gravel <pgravel@codeaurora.org>
-Date: Tue, 13 Mar 2018 13:23:51 -0700
+Date: Wed, 4 Apr 2018 14:17:36 -0700
 Subject: [PATCH] Add eavb audio policy configuration
 
 Change-Id: I7ec555100876cbebd4c7c7e51be96f9670317fd6
 ---
- configs/msm8996/audio_policy_configuration.xml     |  9 +--
  .../msm8996/eavb_audio_policy_configuration.xml    | 66 ++++++++++++++++++++++
  configs/msm8996/msm8996.mk                         |  3 +-
- 3 files changed, 71 insertions(+), 7 deletions(-)
+ 2 files changed, 68 insertions(+), 1 deletion(-)
  create mode 100644 configs/msm8996/eavb_audio_policy_configuration.xml
 
-diff --git a/configs/msm8996/audio_policy_configuration.xml b/configs/msm8996/audio_policy_configuration.xml
-index 94d2fbf..78e7793 100644
---- a/configs/msm8996/audio_policy_configuration.xml
-+++ b/configs/msm8996/audio_policy_configuration.xml
-@@ -206,10 +206,6 @@
-                     <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
-                              samplingRates="8000,11025,16000,22050,32000,44100,48000,64000,88200,96000,128000,176400,192000" channelMasks="dynamic"/>
-                 </devicePort>
--                <devicePort tagName="Proxy" type="AUDIO_DEVICE_OUT_PROXY" role="sink">
--                    <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
--                             samplingRates="8000,11025,16000,22050,32000,44100,48000,64000,88200,96000,128000,176400,192000" channelMasks="dynamic"/>
--                </devicePort>
-                 <devicePort tagName="FM" type="AUDIO_DEVICE_OUT_FM" role="sink">
-                     <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
-                              samplingRates="48000" channelMasks="AUDIO_CHANNEL_OUT_MONO,AUDIO_CHANNEL_OUT_STEREO"/>
-@@ -258,8 +254,6 @@
-                        sources="primary output,raw,deep_buffer,direct_pcm,compressed_offload,voip_rx"/>
-                 <route type="mix" sink="HDMI"
-                        sources="multichannel"/>
--                <route type="mix" sink="Proxy"
--                       sources="primary output,raw,deep_buffer,multichannel,direct_pcm,compressed_offload"/>
-                 <route type="mix" sink="FM"
-                        sources="primary output"/>
-                 <route type="mix" sink="BT SCO All"
-@@ -287,6 +281,9 @@
-         <!-- Remote Submix Audio HAL -->
-         <xi:include href="/vendor/etc/r_submix_audio_policy_configuration.xml"/>
- 
-+        <!-- eAVB Audio HAL -->
-+        <xi:include href="/vendor/etc/eavb_audio_policy_configuration.xml"/>
-+
-     </modules>
-     <!-- End of Modules section -->
- 
 diff --git a/configs/msm8996/eavb_audio_policy_configuration.xml b/configs/msm8996/eavb_audio_policy_configuration.xml
 new file mode 100644
 index 0000000..74b8a9e
