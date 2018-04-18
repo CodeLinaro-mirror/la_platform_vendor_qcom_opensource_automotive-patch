@@ -1,14 +1,15 @@
-From a418c3c3390744e877acfea93916135bc995b5e1 Mon Sep 17 00:00:00 2001
-From: Arun KS <arunks@codeaurora.org>
-Date: Tue, 13 Mar 2018 14:48:34 +0530
-Subject: [PATCH 2/6] Floating patches: LA GVM
+From 833244e68a7b9c0ffc1e525f06e56ba8d2437974 Mon Sep 17 00:00:00 2001
+From: Vivek Kumar <vivekuma@codeaurora.org>
+Date: Wed, 2 May 2018 16:43:06 +0530
+Subject: [PATCH] Floating Patch for LA-GVM
 
-Change-Id: Id6c31684fa50f238dbac9c43ba410952b68d01a9
-Signed-off-by: Arun KS <arunks@codeaurora.org>
+Base floating patch for LA-GVM
+
+Change-Id: I4a63bfa5bb74173cc41fa19916209c465e018ef5
+Signed-off-by: Vivek Kumar <vivekuma@codeaurora.org>
 ---
  arch/arm64/kernel/head.S              |   4 +
  drivers/amba/bus.c                    |  12 +++
- drivers/clk/msm/clock-dummy.c         |  54 +++++++++++++-
  drivers/gpu/drm/msm/Kconfig           |   1 +
  drivers/net/can/spi/rh850.c           |   6 ++
  drivers/platform/msm/gpio-usbdetect.c | 133 +++++++++++++++++++++-------------
@@ -17,9 +18,8 @@ Signed-off-by: Arun KS <arunks@codeaurora.org>
  drivers/tty/serial/msm_serial_hs.c    |   7 ++
  drivers/usb/dwc3/core.c               |   4 +-
  drivers/usb/phy/phy-msm-ssusb-qmp.c   |  32 +++++---
- init/main.c                           |   2 +
  kernel/panic.c                        |   5 +-
- 13 files changed, 200 insertions(+), 77 deletions(-)
+ 11 files changed, 148 insertions(+), 73 deletions(-)
 
 diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
 index b8121a5..51d9801 100644
@@ -66,95 +66,6 @@ index f009936..b04cf69 100644
  /*
   * These are the device model conversion veneers; they convert the
   * device model structures to our more specific structures.
-diff --git a/drivers/clk/msm/clock-dummy.c b/drivers/clk/msm/clock-dummy.c
-index e874fcc..d5d2dc5 100644
---- a/drivers/clk/msm/clock-dummy.c
-+++ b/drivers/clk/msm/clock-dummy.c
-@@ -14,12 +14,51 @@
- #include <linux/platform_device.h>
- #include <linux/of.h>
- #include <soc/qcom/msm-clock-controller.h>
-+#include <linux/reset-controller.h>
- 
--static int dummy_clk_reset(struct clk *clk, enum clk_reset_action action)
-+static int dummy_reset_assert(struct reset_controller_dev *rcdev,
-+				unsigned long id)
- {
- 	return 0;
- }
- 
-+static int dummy_reset_deassert(struct reset_controller_dev *rcdev,
-+				unsigned long id)
-+{
-+	return 0;
-+}
-+
-+static int dummy_reset(struct reset_controller_dev *rcdev, unsigned long id)
-+{
-+	return 0;
-+}
-+
-+struct reset_control_ops dummy_reset_ops = {
-+	.reset = dummy_reset,
-+	.assert = dummy_reset_assert,
-+	.deassert = dummy_reset_deassert,
-+};
-+
-+int dummy_reset_controller_register(struct platform_device *pdev)
-+{
-+	struct reset_controller_dev *prcdev;
-+	int ret = 0;
-+
-+	prcdev = devm_kzalloc(&pdev->dev, sizeof(*prcdev), GFP_KERNEL);
-+	if (!prcdev)
-+		return -ENOMEM;
-+
-+	prcdev->of_node = pdev->dev.of_node;
-+	prcdev->ops = &dummy_reset_ops;
-+	prcdev->owner = pdev->dev.driver->owner;
-+	prcdev->nr_resets = 17; // based on size of gcc_msm8996_resets
-+
-+	ret = reset_controller_register(prcdev);
-+	if (ret)
-+		dev_err(&pdev->dev, "%s: Failed to register with reset controller %d\n", __func__, ret);
-+
-+	return ret;
-+}
- static int dummy_clk_set_rate(struct clk *clk, unsigned long rate)
- {
- 	clk->rate = rate;
-@@ -47,7 +86,7 @@ static long dummy_clk_round_rate(struct clk *clk, unsigned long rate)
- }
- 
- struct clk_ops clk_ops_dummy = {
--	.reset = dummy_clk_reset,
-+//	.reset = dummy_clk_reset,
- 	.set_rate = dummy_clk_set_rate,
- 	.set_max_rate = dummy_clk_set_max_rate,
- 	.set_flags = dummy_clk_set_flags,
-@@ -98,8 +137,15 @@ static int msm_clock_dummy_probe(struct platform_device *pdev)
- 	int ret;
- 
- 	ret = of_clk_add_provider(pdev->dev.of_node, of_dummy_get, NULL);
--	if (ret)
-+	if (ret){
-+		dev_err(&pdev->dev, "%s: of_clk_add_provider error %d", __func__, ret);
- 		return -ENOMEM;
-+	 }
-+	ret = dummy_reset_controller_register(pdev);
-+	if (ret) {
-+		dev_err(&pdev->dev, "%s: dummy_reset_controller_register error %d", __func__, ret);
-+		return -ENOMEM;
-+	}
- 
- 	dev_info(&pdev->dev, "Registered DUMMY provider.\n");
- 	return ret;
-@@ -118,4 +164,4 @@ int __init msm_dummy_clk_init(void)
- {
- 	return platform_driver_register(&msm_clock_dummy_driver);
- }
--arch_initcall(msm_dummy_clk_init);
-+core_initcall(msm_dummy_clk_init);
 diff --git a/drivers/gpu/drm/msm/Kconfig b/drivers/gpu/drm/msm/Kconfig
 index cb3b25d..407a276 100644
 --- a/drivers/gpu/drm/msm/Kconfig
@@ -434,7 +345,7 @@ index 0744b14..0dd13f4 100644
  	return ret;
  }
 diff --git a/drivers/usb/phy/phy-msm-ssusb-qmp.c b/drivers/usb/phy/phy-msm-ssusb-qmp.c
-index 2bc3c6f..5ded50e 100644
+index a76a657..a27611f 100644
 --- a/drivers/usb/phy/phy-msm-ssusb-qmp.c
 +++ b/drivers/usb/phy/phy-msm-ssusb-qmp.c
 @@ -144,6 +144,11 @@ static void msm_ssusb_qmp_enable_autonomous(struct msm_ssphy_qmp *phy,
@@ -449,7 +360,7 @@ index 2bc3c6f..5ded50e 100644
  	dev_dbg(phy->phy.dev, "enabling QMP autonomous mode with cable %s\n",
  			get_cable_status_str(phy));
  
-@@ -641,16 +646,25 @@ static int msm_ssphy_qmp_probe(struct platform_device *pdev)
+@@ -642,16 +647,25 @@ static int msm_ssphy_qmp_probe(struct platform_device *pdev)
  		goto err;
  	}
  
@@ -484,26 +395,6 @@ index 2bc3c6f..5ded50e 100644
  	}
  
  	res = platform_get_resource_byname(pdev, IORESOURCE_MEM,
-diff --git a/init/main.c b/init/main.c
-index e0390d3..76df1a6 100644
---- a/init/main.c
-+++ b/init/main.c
-@@ -94,6 +94,7 @@ static int kernel_init(void *);
- extern void init_IRQ(void);
- extern void fork_init(void);
- extern void radix_tree_init(void);
-+extern void place_marker(char *);
- 
- /*
-  * Debug helper: via this flag we know that we are in 'early bootup code'
-@@ -962,6 +963,7 @@ static int __ref kernel_init(void *unused)
- 	numa_default_policy();
- 
- 	flush_delayed_fput();
-+	place_marker("M : Kernel End");
- 
- 	if (ramdisk_execute_command) {
- 		ret = run_init_process(ramdisk_execute_command);
 diff --git a/kernel/panic.c b/kernel/panic.c
 index 75f564a..24b7360 100644
 --- a/kernel/panic.c
