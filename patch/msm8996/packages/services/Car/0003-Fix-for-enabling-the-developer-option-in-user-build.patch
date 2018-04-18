@@ -1,0 +1,28 @@
+From 2dffd84fed34714477904ce7ee4163b87e456578 Mon Sep 17 00:00:00 2001
+From: Krishna Kumar <krikum@codeaurora.org>
+Date: Fri, 16 Mar 2018 11:50:07 +0530
+Subject: [PATCH] Fix for enabling the developer option in user build
+
+Developer option enbaled in user build
+
+Change-Id: If5b7785f7ac3e9a8e634e1bdf81d689e881181f0
+---
+ .../frameworks/base/packages/SettingsProvider/res/values/defaults.xml   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/car_product/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml b/car_product/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml
+index cb44830..4a67866 100644
+--- a/car_product/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml
++++ b/car_product/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml
+@@ -17,7 +17,7 @@
+  */
+ -->
+ <resources>
+-    <bool name="def_device_provisioned">false</bool>
++    <bool name="def_device_provisioned">true</bool>
+     <!--  default setting for Settings.System.END_BUTTON_BEHAVIOR: 0 for car -->
+     <integer name="def_end_button_behavior">0</integer>
+ </resources>
+-- 
+1.9.1
+
