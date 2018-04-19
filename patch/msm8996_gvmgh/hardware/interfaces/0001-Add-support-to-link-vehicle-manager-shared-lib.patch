@@ -1,0 +1,26 @@
+From d0c33ba691a5fc18620e097c567c73c6b0c6ac03 Mon Sep 17 00:00:00 2001
+From: Chennuru Rajeshwar Reddy <rchenn@codeaurora.org>
+Date: Tue, 9 Jan 2018 12:25:22 +0530
+Subject: [PATCH] Add support to link vehicle-manager shared lib
+
+Change-Id: I89c83c024382fe180b939d6745e327a4ef38d44b
+---
+ automotive/vehicle/2.0/default/Android.bp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/automotive/vehicle/2.0/default/Android.bp b/automotive/vehicle/2.0/default/Android.bp
+index 1690163..fb6ec2b 100644
+--- a/automotive/vehicle/2.0/default/Android.bp
++++ b/automotive/vehicle/2.0/default/Android.bp
+@@ -56,6 +56,8 @@ cc_library_shared {
+     vendor: true,
+     static_libs: ["android.hardware.automotive.vehicle@2.0-manager-lib"],
+     export_static_lib_headers: ["android.hardware.automotive.vehicle@2.0-manager-lib"],
++    defaults: ["vhal_v2_0_defaults"],
++    whole_static_libs: ["android.hardware.automotive.vehicle@2.0-manager-lib"],
+ }
+ 
+ // Vehicle default VehicleHAL implementation
+-- 
+1.9.1
+

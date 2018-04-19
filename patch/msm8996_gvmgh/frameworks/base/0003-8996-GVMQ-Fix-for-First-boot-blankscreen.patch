@@ -1,0 +1,39 @@
+From 9fd19af8156bd10ff0dac2834f8147b6da8cd1b3 Mon Sep 17 00:00:00 2001
+From: Prabhakara Rao Pediredla <ppedired@codeaurora.org>
+Date: Fri, 23 Mar 2018 19:48:21 +0530
+Subject: [PATCH] 8996-GVMQ: Fix for First boot blankscreen
+
+LockScreenSettings is crashing due to frp
+
+Change-Id: Ie28999dcb49e4e7032c9cd8c10e7129fe1c8cc3a
+---
+ .../java/com/android/server/locksettings/LockSettingsService.java   | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/services/core/java/com/android/server/locksettings/LockSettingsService.java b/services/core/java/com/android/server/locksettings/LockSettingsService.java
+index eebeab8..622dbe7 100644
+--- a/services/core/java/com/android/server/locksettings/LockSettingsService.java
++++ b/services/core/java/com/android/server/locksettings/LockSettingsService.java
+@@ -98,6 +98,7 @@ import com.android.server.locksettings.LockSettingsStorage.CredentialHash;
+ import com.android.server.locksettings.SyntheticPasswordManager.AuthenticationResult;
+ import com.android.server.locksettings.SyntheticPasswordManager.AuthenticationToken;
+ import com.android.server.locksettings.LockSettingsStorage.PersistentData;
++import com.android.internal.R;
+ 
+ import libcore.util.HexEncoding;
+ 
+@@ -2544,7 +2545,10 @@ public class LockSettingsService extends ILockSettings.Stub {
+ 
+                 if (isProvisioned()) {
+                     Slog.i(TAG, "Reporting device setup complete to IGateKeeperService");
+-                    reportDeviceSetupComplete();
++                    if (!mContext.getResources().getBoolean(
++                            com.android.internal.R.bool.config_enable_hypervisor)) {
++                        reportDeviceSetupComplete();
++                    }
+                     clearFrpCredentialIfOwnerNotSecure();
+                 }
+             }
+-- 
+1.9.1
+

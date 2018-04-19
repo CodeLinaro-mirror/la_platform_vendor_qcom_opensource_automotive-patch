@@ -1,0 +1,36 @@
+From 5af775f8d599b1ffeb14770bc6fb6d2042078a04 Mon Sep 17 00:00:00 2001
+From: Huajie Wu <whj@codeaurora.org>
+Date: Sat, 24 Mar 2018 13:27:08 +0800
+Subject: [PATCH] 8996_gvmq : Floating patch(kernel defconfig) for Bluetooth
+
+Change-Id: I749659a87b634adeeb51db9ac0f7e4d6c15d522b
+---
+ arch/arm64/configs/msm-auto-gvm-perf_defconfig | 3 +++
+ arch/arm64/configs/msm-auto-gvm_defconfig      | 3 +++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/arch/arm64/configs/msm-auto-gvm-perf_defconfig b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
+index 74baa3f..5f79c6e 100644
+--- a/arch/arm64/configs/msm-auto-gvm-perf_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
+@@ -356,3 +356,6 @@ CONFIG_CRYPTO_MD4=y
+ CONFIG_CRYPTO_ARC4=y
+ CONFIG_CRYPTO_TWOFISH=y
+ CONFIG_QMI_ENCDEC=y
++CONFIG_BT=y
++CONFIG_MSM_BT_POWER=y
++CONFIG_RFKILL=y
+diff --git a/arch/arm64/configs/msm-auto-gvm_defconfig b/arch/arm64/configs/msm-auto-gvm_defconfig
+index 939e50d..d776a83 100644
+--- a/arch/arm64/configs/msm-auto-gvm_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm_defconfig
+@@ -383,3 +383,6 @@ CONFIG_CRYPTO_MD4=y
+ CONFIG_CRYPTO_ARC4=y
+ CONFIG_CRYPTO_TWOFISH=y
+ CONFIG_QMI_ENCDEC=y
++CONFIG_BT=y
++CONFIG_MSM_BT_POWER=y
++CONFIG_RFKILL=y
+-- 
+1.9.1
+

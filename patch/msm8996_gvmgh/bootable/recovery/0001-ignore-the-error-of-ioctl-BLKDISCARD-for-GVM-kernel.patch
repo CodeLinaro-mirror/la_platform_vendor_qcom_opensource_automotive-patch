@@ -1,0 +1,36 @@
+From f219d2701ec8e56b96c8438022162524e751c16f Mon Sep 17 00:00:00 2001
+From: Parai Wang <fpwang@codeaurora.org>
+Date: Tue, 6 Mar 2018 11:20:32 +0800
+Subject: [PATCH] ignore the error of ioctl BLKDISCARD for GVM kernel
+
+Change-Id: I8ab9f949a04949d3701fb9a83cdfeba19d55a6e9
+Signed-off-by: Parai Wang <fpwang@codeaurora.org>
+---
+ updater/blockimg.cpp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/updater/blockimg.cpp b/updater/blockimg.cpp
+index a0b9ad2..d2858e0 100644
+--- a/updater/blockimg.cpp
++++ b/updater/blockimg.cpp
+@@ -121,7 +121,7 @@ static bool discard_blocks(int fd, off64_t offset, uint64_t size) {
+   uint64_t args[2] = { static_cast<uint64_t>(offset), size };
+   if (ioctl(fd, BLKDISCARD, &args) == -1) {
+     PLOG(ERROR) << "BLKDISCARD ioctl failed";
+-    return false;
++    // return false;
+   }
+   return true;
+ }
+@@ -1371,7 +1371,7 @@ static int PerformCommandErase(CommandParameters& params) {
+ 
+       if (ioctl(params.fd, BLKDISCARD, &blocks) == -1) {
+         PLOG(ERROR) << "BLKDISCARD ioctl failed";
+-        return -1;
++        // return -1;
+       }
+     }
+   }
+-- 
+1.9.1
+

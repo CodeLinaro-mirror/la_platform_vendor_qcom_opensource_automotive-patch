@@ -1,0 +1,32 @@
+From e0bac893095592ca8bdf7edc67b5a9121461e0e8 Mon Sep 17 00:00:00 2001
+From: Yanfei Zhou <zyanfei@codeaurora.org>
+Date: Tue, 20 Mar 2018 11:46:44 +0800
+Subject: [PATCH] Bluetooth: Fix fatal error in Fluroide BT stack when to
+ enable BT
+
+The root cause is clock type CLOCK_BOOTTIME_ALARM is not
+supported in current kernel.
+
+Change-Id: I001ed279405ff4e3cd7f0b87cf0253eef2efb423
+Signed-off-by: Yanfei Zhou <zyanfei@codeaurora.org>
+---
+ bdroid_buildcfg.h | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/bdroid_buildcfg.h b/bdroid_buildcfg.h
+index 78dce79..ce40c50 100644
+--- a/bdroid_buildcfg.h
++++ b/bdroid_buildcfg.h
+@@ -34,6 +34,9 @@
+ /* Increasing SEPs to 12 from 6 to support SHO/MCast i.e. two streams per codec */
+ #define AVDT_NUM_SEPS 12
+ 
++/* [HYP] Build Fluoride BT stack for Hypervisor specifically due to lack of clock boottime alarm in kernel. */
++#define KERNEL_MISSING_CLOCK_BOOTTIME_ALARM     TRUE
++
+ /* Enable HFP WBS feature */
+ #define BTIF_HF_CLIENT_WBS_INCLUDED TRUE
+ #endif
+-- 
+1.9.1
+

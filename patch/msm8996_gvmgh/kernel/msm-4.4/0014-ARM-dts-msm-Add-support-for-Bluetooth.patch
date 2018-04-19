@@ -1,0 +1,30 @@
+From 0eb2b8b3951b92861d5ec830d336690b92586783 Mon Sep 17 00:00:00 2001
+From: Yanfei Zhou <zyanfei@codeaurora.org>
+Date: Thu, 22 Mar 2018 21:22:32 +0800
+Subject: [PATCH] ARM: dts: msm: Add support for Bluetooth
+
+Change-Id: Idb0d89fc1acf4ca772dfc4417655ad0df973054f
+Signed-off-by: Yanfei Zhou <zyanfei@codeaurora.org>
+---
+ arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi
+index f993b21..713f92d 100644
+--- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi
++++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996.dtsi
+@@ -33,6 +33,11 @@
+ 			size = <0 0x1400000>;
+ 		};
+ 	};
++
++	bluetooth: bt_qca6174 {
++		compatible = "qca,qca6174";
++		qca,bt-reset-gpio = <&pm8994_gpios 19 0>; /* BT_EN */
++	};
+ };
+ 
+ #include "vplatform-lfv-ion.dtsi"
+-- 
+1.9.1
+
