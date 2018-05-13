@@ -1,0 +1,75 @@
+From 8960b429f4d423ffb457c5900c589991a07ab23e Mon Sep 17 00:00:00 2001
+From: Anthony Mah <amah@codeaurora.org>
+Date: Tue, 24 Apr 2018 18:24:08 -0700
+Subject: [PATCH] ARM: dts: msm: Single DSI-0 config for Auto
+
+Change-Id: I5fed9f049e1b838e9f30cc5275a71f8adcf1ee55
+Signed-off-by: Anthony Mah <amah@codeaurora.org>
+---
+ arch/arm/boot/dts/qcom/msm8996-agave-adp.dtsi   | 4 ++--
+ arch/arm/boot/dts/qcom/msm8996-sde-display.dtsi | 8 ++++----
+ 2 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/arch/arm/boot/dts/qcom/msm8996-agave-adp.dtsi b/arch/arm/boot/dts/qcom/msm8996-agave-adp.dtsi
+index fe1e259..bddfd3b 100644
+--- a/arch/arm/boot/dts/qcom/msm8996-agave-adp.dtsi
++++ b/arch/arm/boot/dts/qcom/msm8996-agave-adp.dtsi
+@@ -553,7 +553,7 @@
+ 
+ &dsi_adv_7533_1 {
+ 	qcom,dsi-display-active;
+-	qcom,dsi-panel = <&dsi_adv7533_1080p>;
++	qcom,dsi-panel = <&dsi_adv7533_1024_600p>;
+ 
+ 	qcom,panel-supply-entries {
+ 		#address-cells = <1>;
+@@ -612,7 +612,7 @@
+ };
+ 
+ &mdss_dsi0 {
+-	qcom,dsi-pref-prim-pan = <&dsi_adv7533_720p>;
++	qcom,dsi-pref-prim-pan = <&dsi_adv7533_1024_600p>;
+ 	pinctrl-names = "mdss_default", "mdss_sleep";
+ 	pinctrl-0 = <&mdss_dsi_active &mdss_te_active>;
+ 	pinctrl-1 = <&mdss_dsi_suspend &mdss_te_suspend>;
+diff --git a/arch/arm/boot/dts/qcom/msm8996-sde-display.dtsi b/arch/arm/boot/dts/qcom/msm8996-sde-display.dtsi
+index 1c81bc4..ca067bd 100644
+--- a/arch/arm/boot/dts/qcom/msm8996-sde-display.dtsi
++++ b/arch/arm/boot/dts/qcom/msm8996-sde-display.dtsi
+@@ -251,7 +251,7 @@
+ 	dsi_adv_7533_1: qcom,dsi-display@7 {
+ 		compatible = "qcom,dsi-display";
+ 		label = "dsi_adv_7533_1";
+-		qcom,display-type = "secondary";
++		qcom,display-type = "primary";
+ 
+ 		qcom,dsi-ctrl = <&sde_dsi0>;
+ 		qcom,dsi-phy = <&sde_dsi_phy0>;
+@@ -259,7 +259,7 @@
+ 			<&clock_mmss clk_ext_pclk0_clk_src>;
+ 		clock-names = "src_byte_clk", "src_pixel_clk";
+ 
+-		qcom,dsi-panel = <&dsi_adv7533_720p>;
++		qcom,dsi-panel = <&dsi_adv7533_1024_600p>;
+ 		vddio-supply = <&pm8994_l14>;
+ 		qcom,bridge-index = <0>;
+ 	};
+@@ -292,13 +292,13 @@
+ 	sde_hdmi: qcom,hdmi-display {
+ 		compatible = "qcom,hdmi-display";
+ 		label = "sde_hdmi";
+-		qcom,display-type = "primary";
++		qcom,display-type = "secondary";
+ 		qcom,msm_ext_disp = <&msm_ext_disp>;
+ 	};
+ };
+ 
+ &sde_kms {
+-	connectors = <&sde_hdmi_tx &sde_hdmi &dsi_adv_7533_1 &dsi_adv_7533_2>;
++	connectors = <&dsi_adv_7533_1>;
+ };
+ 
+ &dsi_dual_sharp_video {
+-- 
+1.9.1
+

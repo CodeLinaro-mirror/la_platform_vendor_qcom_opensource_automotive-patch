@@ -1,0 +1,27 @@
+From b1a5d625dbc0ace6f0ec4bcfa5d2025504016290 Mon Sep 17 00:00:00 2001
+From: Anthony Mah <amah@codeaurora.org>
+Date: Wed, 9 May 2018 10:03:37 -0700
+Subject: [PATCH] sepolicy: Change vhal entry for vendor.qti version
+
+Change-Id: I46391707dcf90fde44c7f5864cda29069971d452
+Signed-off-by: Anthony Mah <amah@codeaurora.org>
+---
+ vendor/msm8996/file_contexts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/vendor/msm8996/file_contexts b/vendor/msm8996/file_contexts
+index b71b79d..9e8441e 100644
+--- a/vendor/msm8996/file_contexts
++++ b/vendor/msm8996/file_contexts
+@@ -86,7 +86,7 @@
+ # System files
+ #
+ /(vendor|system/vendor)/bin/seccamd u:object_r:seccamd_exec:s0
+-/(vendor|system/vendor)/bin/hw/android\.hardware\.automotive\.vehicle@2\.0-hal-service          u:object_r:hal_automotive_vehicle_qti_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor.qti.hardware.automotive.vehicle@1\.0-service          u:object_r:hal_automotive_vehicle_qti_exec:s0
+ 
+ ###################################
+ # sysfs files
+-- 
+1.9.1
+
