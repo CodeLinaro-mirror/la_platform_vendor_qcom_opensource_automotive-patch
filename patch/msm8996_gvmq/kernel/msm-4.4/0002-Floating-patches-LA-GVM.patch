@@ -1,26 +1,69 @@
-From 833244e68a7b9c0ffc1e525f06e56ba8d2437974 Mon Sep 17 00:00:00 2001
+From 6cbbc9b17a9459a2856861c89c5eef9e46681fdf Mon Sep 17 00:00:00 2001
 From: Vivek Kumar <vivekuma@codeaurora.org>
-Date: Wed, 2 May 2018 16:43:06 +0530
+Date: Fri, 18 May 2018 14:23:53 +0530
 Subject: [PATCH] Floating Patch for LA-GVM
 
 Base floating patch for LA-GVM
+including new USB changes
 
 Change-Id: I4a63bfa5bb74173cc41fa19916209c465e018ef5
 Signed-off-by: Vivek Kumar <vivekuma@codeaurora.org>
 ---
- arch/arm64/kernel/head.S              |   4 +
- drivers/amba/bus.c                    |  12 +++
- drivers/gpu/drm/msm/Kconfig           |   1 +
- drivers/net/can/spi/rh850.c           |   6 ++
- drivers/platform/msm/gpio-usbdetect.c | 133 +++++++++++++++++++++-------------
- drivers/soc/qcom/boot_marker.c        |  13 +---
- drivers/tty/serial/amba-pl011.c       |   4 +
- drivers/tty/serial/msm_serial_hs.c    |   7 ++
- drivers/usb/dwc3/core.c               |   4 +-
- drivers/usb/phy/phy-msm-ssusb-qmp.c   |  32 +++++---
- kernel/panic.c                        |   5 +-
- 11 files changed, 148 insertions(+), 73 deletions(-)
+ .../boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts |  15 ++-
+ arch/arm64/kernel/head.S                           |   4 +
+ drivers/amba/bus.c                                 |  12 ++
+ drivers/gpu/drm/msm/Kconfig                        |   1 +
+ drivers/net/can/spi/rh850.c                        |   6 +
+ drivers/platform/msm/gpio-usbdetect.c              | 133 +++++++++++++--------
+ drivers/soc/qcom/boot_marker.c                     |  13 +-
+ drivers/soc/qcom/scm_qcpe.c                        |   4 +-
+ drivers/tty/serial/amba-pl011.c                    |   4 +
+ drivers/tty/serial/msm_serial_hs.c                 |   7 ++
+ drivers/usb/dwc3/core.c                            |   4 +-
+ drivers/usb/phy/phy-msm-ssusb-qmp.c                |  32 +++--
+ kernel/panic.c                                     |   5 +-
+ 13 files changed, 164 insertions(+), 76 deletions(-)
 
+diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
+index 578ab55..d902f87 100644
+--- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
++++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
+@@ -57,6 +57,7 @@
+ 	qcom,msm-audio-ion-vm {
+ 		compatible = "qcom,msm-audio-ion-vm";
+ 		qcom,smmu-enabled;
++		status = "okay";
+ 	};
+ 
+ 	qcom,hab {
+@@ -190,7 +191,7 @@
+ };
+ 
+ &usb_detect {
+-	qcom,force-vbus-status-off;
++	qcom,force-vbus-status-off; /*on - adb , off - MTMD*/
+ };
+ 
+ &android_usb {
+@@ -201,6 +202,18 @@
+ 	status = "okay";
+ };
+ 
++&qusb_phy0 {
++	status = "okay";
++};
++
++&ssphy {
++	status = "okay";
++};
++
++&dbm_1p5 {
++	status = "okay";
++};
++
+ &pm8994_gpios {
+ 	gpio@c600 { /* GPIO 7 - adv7481 INT3 */
+ 		qcom,mode = <0>;
 diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
 index b8121a5..51d9801 100644
 --- a/arch/arm64/kernel/head.S
@@ -37,10 +80,10 @@ index b8121a5..51d9801 100644
  	bl	el2_setup			// Drop to EL1, w20=cpu_boot_mode
  	adrp	x24, __PHYS_OFFSET
 diff --git a/drivers/amba/bus.c b/drivers/amba/bus.c
-index f009936..b04cf69 100644
+index 1accc01..261442e 100644
 --- a/drivers/amba/bus.c
 +++ b/drivers/amba/bus.c
-@@ -204,6 +204,7 @@ static int __init amba_init(void)
+@@ -209,6 +209,7 @@ static int __init amba_init(void)
  
  postcore_initcall(amba_init);
  
@@ -48,7 +91,7 @@ index f009936..b04cf69 100644
  static int amba_get_enable_pclk(struct amba_device *pcdev)
  {
  	int ret;
-@@ -225,6 +226,17 @@ static void amba_put_disable_pclk(struct amba_device *pcdev)
+@@ -230,6 +231,17 @@ static void amba_put_disable_pclk(struct amba_device *pcdev)
  	clk_put(pcdev->pclk);
  }
  
@@ -293,6 +336,25 @@ index b3a6c9f..a555d9b 100644
  }
  
  void place_marker(const char *name)
+diff --git a/drivers/soc/qcom/scm_qcpe.c b/drivers/soc/qcom/scm_qcpe.c
+index c9df095..4188fef 100644
+--- a/drivers/soc/qcom/scm_qcpe.c
++++ b/drivers/soc/qcom/scm_qcpe.c
+@@ -416,12 +416,12 @@ static int scm_call_qcpe(u32 fn_id, struct scm_desc *desc)
+ 	static bool opened;
+ 	static u32 handle;
+ 	u32 size_bytes;
+-	int i;
+-	uint64_t arglen = desc->arginfo & 0xf;
+ 	struct smc_params_s smc_params = {0,};
+ 	int ret;
+ #ifdef CONFIG_GHS_VMM
+ 	struct ion_handle *ihandle = NULL;
++        int i;
++        uint64_t arglen = desc->arginfo & 0xf;
+ #endif
+ 
+ 	pr_info("\nscm_call_qcpe: IN: 0x%x, 0x%x, 0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx\n",
 diff --git a/drivers/tty/serial/amba-pl011.c b/drivers/tty/serial/amba-pl011.c
 index 2a2975c..35636ec 100644
 --- a/drivers/tty/serial/amba-pl011.c
@@ -309,7 +371,7 @@ index 2a2975c..35636ec 100644
  
  	/* Clear pending error and receive interrupts */
 diff --git a/drivers/tty/serial/msm_serial_hs.c b/drivers/tty/serial/msm_serial_hs.c
-index 5da2f14..7cef476 100644
+index 5da2f14..d7e5803 100644
 --- a/drivers/tty/serial/msm_serial_hs.c
 +++ b/drivers/tty/serial/msm_serial_hs.c
 @@ -2676,9 +2676,16 @@ static int msm_hs_startup(struct uart_port *uport)
@@ -318,7 +380,7 @@ index 5da2f14..7cef476 100644
  	if (is_use_low_power_wakeup(msm_uport)) {
 +#ifdef CONFIG_MSM_GVM_QUIN
 +               ret = request_irq(msm_uport->wakeup.irq, msm_hs_wakeup_isr,
-+                                       IRQF_TRIGGER_HIGH,
++                                       IRQF_TRIGGER_HIGH | IRQF_ONESHOT,
 +                                       "msm_hs_wakeup", msm_uport);
 +
 +#else
@@ -413,4 +475,6 @@ index 75f564a..24b7360 100644
  		 * This will not be a clean reboot, with everything
 -- 
 1.9.1
+
+
 
