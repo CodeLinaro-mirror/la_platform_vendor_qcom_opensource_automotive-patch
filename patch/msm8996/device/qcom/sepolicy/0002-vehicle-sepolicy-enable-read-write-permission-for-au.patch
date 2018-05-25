@@ -1,0 +1,63 @@
+From fe93f16587e1f094fbf70790ed1c80568442d6b7 Mon Sep 17 00:00:00 2001
+From: Rahul Sharma <rahsha@codeaurora.org>
+Date: Fri, 25 May 2018 12:56:51 +0530
+Subject: [PATCH] vehicle: sepolicy: enable read/write permission for
+ audio_device.
+
+allowing vehicle hal to open, read and write audio data from
+audio_device.
+
+Change-Id: Ic8d04bbc114b8eab246fa54388addadc7a61fc7b
+---
+ common/system_server.te               |  4 ++++
+ msm8996/hal_automotive_vehicle_qti.te | 12 +++++++++++-
+ 2 files changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/common/system_server.te b/common/system_server.te
+index 6463a24..1f16704 100644
+--- a/common/system_server.te
++++ b/common/system_server.te
+@@ -86,6 +86,10 @@ allow system_server {
+     bt_device
+ }:chr_file rw_file_perms;
+ 
++#For Vehicle HAL
++allow system_server audioserver:file write;
++allow system_server hal_audio_default:file write;
++
+ #For firmware
+ r_dir_file(system_server, bt_firmware_file)
+ 
+diff --git a/msm8996/hal_automotive_vehicle_qti.te b/msm8996/hal_automotive_vehicle_qti.te
+index 271eca4..3b286e9 100644
+--- a/msm8996/hal_automotive_vehicle_qti.te
++++ b/msm8996/hal_automotive_vehicle_qti.te
+@@ -25,7 +25,7 @@
+ # OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+ # IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ 
+-type hal_automotive_vehicle_qti, domain;
++type hal_automotive_vehicle_qti, domain, hal_audio_server;
+ 
+ type hal_automotive_vehicle_qti_exec, exec_type, file_type, vendor_file_type;
+ init_daemon_domain(hal_automotive_vehicle_qti)
+@@ -35,6 +35,16 @@ hal_server_domain(hal_automotive_vehicle_qti, hal_vehicle);
+ allow hal_automotive_vehicle_qti self:can_socket { create_socket_perms_no_ioctl ioctl };
+ allowxperm hal_automotive_vehicle_qti self:can_socket ioctl { unpriv_sock_ioctls priv_sock_ioctls };
+ 
++allow hal_automotive_vehicle_qti audio_device:chr_file ioctl;
++allow hal_automotive_vehicle_qti audio_device:chr_file open;
++allow hal_automotive_vehicle_qti audio_device:chr_file { read write };
++allow hal_automotive_vehicle_qti audio_data_file:dir search;
++allow hal_automotive_vehicle_qti audio_data_file:dir write;
++allow hal_automotive_vehicle_qti audio_data_file:dir add_name;
++allow hal_automotive_vehicle_qti hal_audio_default:binder call;
++allow hal_automotive_vehicle_qti audio_data_file:file create;
++allow hal_automotive_vehicle_qti audio_data_file:file { append open read };
++
+ binder_call(hal_automotive_vehicle_qti, system_app)
+ get_prop(hal_automotive_vehicle_qti, hwservicemanager_prop)
+ hwbinder_use(hal_automotive_vehicle_qti)
+-- 
+1.9.1
+
