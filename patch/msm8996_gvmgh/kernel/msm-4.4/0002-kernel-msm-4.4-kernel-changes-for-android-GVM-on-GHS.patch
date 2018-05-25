@@ -1,0 +1,196 @@
+From 4455534e32f5be2bad445de9ec18927aa21cc748 Mon Sep 17 00:00:00 2001
+From: Baji Patthan <bpatth@codeaurora.org>
+Date: Mon, 4 Jun 2018 13:34:21 -0700
+Subject: [PATCH 2/7] kernel: msm-4.4: kernel changes for android GVM on GHS
+
+Change-Id: I643523a8163fb5143fd690819b15f7f69a2736b2
+Signed-off-by: Baji Patthan <bpatth@codeaurora.org>
+---
+ drivers/gpu/drm/msm-hyp/Kconfig             |  2 +-
+ drivers/gpu/drm/msm/Kconfig                 |  1 +
+ drivers/soc/qcom/Makefile                   |  4 ++--
+ drivers/soc/qcom/boot_marker.c              |  6 ++++++
+ drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c | 14 +++++++++-----
+ drivers/tty/serial/msm_serial.c             |  4 ++++
+ init/initramfs.c                            |  5 ++++-
+ init/main.c                                 |  1 +
+ 8 files changed, 28 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm-hyp/Kconfig b/drivers/gpu/drm/msm-hyp/Kconfig
+index 676c017..dcc397e 100644
+--- a/drivers/gpu/drm/msm-hyp/Kconfig
++++ b/drivers/gpu/drm/msm-hyp/Kconfig
+@@ -6,7 +6,7 @@
+ config DRM_MSM_HYP
+ 	tristate "MSM DRM HYP"
+ 	depends on DRM
+-	depends on MSM_GVM_QUIN
++	depends on MSM_GVM_QUIN || GHS_VMM
+ 	depends on OF
+ 	default y
+ 	help
+diff --git a/drivers/gpu/drm/msm/Kconfig b/drivers/gpu/drm/msm/Kconfig
+index cb3b25d..a9a1e08 100644
+--- a/drivers/gpu/drm/msm/Kconfig
++++ b/drivers/gpu/drm/msm/Kconfig
+@@ -4,6 +4,7 @@ config DRM_MSM
+ 	depends on DRM
+ 	depends on ARCH_QCOM || (ARM && COMPILE_TEST)
+ 	depends on OF
++	depends on !GHS_VMM
+ 	select REGULATOR
+ 	select DRM_KMS_HELPER
+ 	select DRM_PANEL
+diff --git a/drivers/soc/qcom/Makefile b/drivers/soc/qcom/Makefile
+index ba2ff83..d79b21b 100644
+--- a/drivers/soc/qcom/Makefile
++++ b/drivers/soc/qcom/Makefile
+@@ -86,8 +86,8 @@ obj-$(CONFIG_MSM_GLADIATOR_ERP_V2) += gladiator_erp_v2.o
+ obj-$(CONFIG_MSM_CORE_HANG_DETECT) += core_hang_detect.o
+ obj-$(CONFIG_MSM_GLADIATOR_HANG_DETECT) += gladiator_hang_detect.o
+ obj-$(CONFIG_MSM_RUN_QUEUE_STATS) += msm_rq_stats.o
+-obj-$(CONFIG_MSM_BOOT_STATS) += boot_stats.o
+-obj-$(CONFIG_MSM_BOOT_TIME_MARKER) += boot_marker.o
++#obj-$(CONFIG_MSM_BOOT_STATS) += boot_stats.o
++#obj-$(CONFIG_MSM_BOOT_TIME_MARKER) += boot_marker.o
+ obj-$(CONFIG_MSM_AVTIMER) += avtimer.o
+ ifdef CONFIG_ARCH_MSM8996
+ obj-$(CONFIG_HW_PERF_EVENTS) += perf_event_kryo.o
+diff --git a/drivers/soc/qcom/boot_marker.c b/drivers/soc/qcom/boot_marker.c
+index b3a6c9f..ab85df8 100644
+--- a/drivers/soc/qcom/boot_marker.c
++++ b/drivers/soc/qcom/boot_marker.c
+@@ -64,6 +64,11 @@ static void _create_boot_marker(const char *name,
+ 
+ static void set_bootloader_stats(void)
+ {
++
++
++_create_boot_marker("M - Kernel Start  - ",
++    readl_relaxed(&boot_stats->bootloader_display));
++  #if 0
+ 	_create_boot_marker("M - APPSBL Start - ",
+ 		readl_relaxed(&boot_stats->bootloader_start));
+ 	_create_boot_marker("M - APPSBL Display Init - ",
+@@ -76,6 +81,7 @@ static void set_bootloader_stats(void)
+ 		readl_relaxed(&boot_stats->bootloader_checksum));
+ 	_create_boot_marker("M - APPSBL End - ",
+ 		readl_relaxed(&boot_stats->bootloader_end));
++#endif
+ }
+ 
+ void place_marker(const char *name)
+diff --git a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
+index 7ef16ad..e9679e8 100644
+--- a/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
++++ b/drivers/soc/qcom/qdsp6v2/msm_audio_ion_vm.c
+@@ -22,6 +22,7 @@
+ #include <linux/msm_audio_ion.h>
+ #include <linux/habmm.h>
+ #include "../../../staging/android/ion/ion_priv.h"
++#include "../../../staging/android/ion/ion_hvenv_driver.h"
+ 
+ #define MSM_AUDIO_ION_PROBED (1 << 0)
+ 
+@@ -137,8 +138,8 @@ static int msm_audio_ion_smmu_map(struct ion_client *client,
+ 	mutex_unlock(&(msm_audio_ion_data.smmu_map_mutex));
+ 
+ 	if (cmd_rsp_size != sizeof(cmd_rsp)) {
+-		pr_err("%s: invalid size for cmd rsp %u, expected %zu\n",
+-			__func__, cmd_rsp_size, sizeof(cmd_rsp));
++		//pr_err("%s: invalid size for cmd rsp %lu, expected %lu\n",
++		//	__func__, cmd_rsp_size, sizeof(cmd_rsp));
+ 		rc = -EIO;
+ 		goto err;
+ 	}
+@@ -218,8 +219,8 @@ static int msm_audio_ion_smmu_unmap(struct ion_client *client,
+ 			}
+ 
+ 			if (cmd_rsp_size != sizeof(cmd_rsp)) {
+-				pr_err("%s: invalid size for cmd rsp %u\n",
+-					__func__, cmd_rsp_size);
++				//pr_err("%s: invalid size for cmd rsp %lu\n",
++				//	__func__, cmd_rsp_size);
+ 				rc = -EIO;
+ 				goto err;
+ 			}
+@@ -627,7 +628,7 @@ struct ion_client *msm_audio_ion_client_create(const char *name)
+ {
+ 	struct ion_client *pclient = NULL;
+ 
+-	pclient = msm_ion_client_create(name);
++	pclient = hvenv_ion_client_create(name);
+ 	return pclient;
+ }
+ 
+@@ -719,6 +720,7 @@ static int msm_audio_ion_get_phys(struct ion_client *client,
+ 		ion_phys_addr_t *addr, size_t *len, void *vaddr)
+ {
+ 	int rc = 0;
++	u64 smmu_sid = 1;
+ 
+ 	pr_debug("%s: smmu_enabled = %d\n", __func__,
+ 		msm_audio_ion_data.smmu_enabled);
+@@ -730,6 +732,8 @@ static int msm_audio_ion_get_phys(struct ion_client *client,
+ 				__func__, rc);
+ 			goto err;
+ 		}
++		/* Append the SMMU SID information to the IOVA address */
++		*addr |= (smmu_sid << 32);
+ 	} else {
+ 		rc = ion_phys(client, handle, addr, len);
+ 	}
+diff --git a/drivers/tty/serial/msm_serial.c b/drivers/tty/serial/msm_serial.c
+index efaac5e..dae0ede 100644
+--- a/drivers/tty/serial/msm_serial.c
++++ b/drivers/tty/serial/msm_serial.c
+@@ -1095,7 +1095,11 @@ msm_find_best_baud(struct uart_port *port, unsigned int baud,
+ 	}
+ 
+ 	*rate = best_rate;
++#ifdef CONFIG_GHS_VMM
++	return &table[3];
++#else
+ 	return best;
++#endif
+ }
+ 
+ static int msm_set_baud_rate(struct uart_port *port, unsigned int baud,
+diff --git a/init/initramfs.c b/init/initramfs.c
+index 5205916..7cc5975 100644
+--- a/init/initramfs.c
++++ b/init/initramfs.c
+@@ -620,7 +620,9 @@ __setup("skip_initramfs", skip_initramfs_param);
+ static int __init populate_rootfs(void)
+ {
+ 	char *err;
+-
++	unsigned int *sig, *rdsig;
++	sig = (unsigned int*)__initramfs_start;
++	rdsig = (unsigned int*)initrd_start;
+ 	if (do_skip_initramfs) {
+ 		if (initrd_start)
+ 			free_initrd();
+@@ -645,6 +647,7 @@ static int __init populate_rootfs(void)
+ 		}
+ 		printk(KERN_INFO "rootfs image is not initramfs (%s)"
+ 				"; looks like an initrd\n", err);
++                 panic("%s", err); /* Failed to decompress INTERNAL initramfs */
+ 		fd = sys_open("/initrd.image",
+ 			      O_WRONLY|O_CREAT, 0700);
+ 		if (fd >= 0) {
+diff --git a/init/main.c b/init/main.c
+index e0390d3..67335b7 100644
+--- a/init/main.c
++++ b/init/main.c
+@@ -94,6 +94,7 @@ static int kernel_init(void *);
+ extern void init_IRQ(void);
+ extern void fork_init(void);
+ extern void radix_tree_init(void);
++extern void place_marker(char *);
+ 
+ /*
+  * Debug helper: via this flag we know that we are in 'early bootup code'
+-- 
+1.9.1
+
