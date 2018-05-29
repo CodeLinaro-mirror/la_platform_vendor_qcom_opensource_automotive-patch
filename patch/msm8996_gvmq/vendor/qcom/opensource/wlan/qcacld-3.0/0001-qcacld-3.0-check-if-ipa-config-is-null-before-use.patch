@@ -1,0 +1,30 @@
+From 7226e5558966e536924a722bab148f007457fe56 Mon Sep 17 00:00:00 2001
+From: Nijun Gong <ngong@codeaurora.org>
+Date: Tue, 29 May 2018 15:53:58 +0800
+Subject: [PATCH] qcacld-3.0: check if ipa config is null before use
+
+If ipa_hw was not successfully initialized from kernel, g_ipa_config
+would be NULL. Then if CONFIG_IPA=y, wlan driver would reference it
+and cause kernel panic
+
+Change-Id: I622fe84d38fd90477e4e26f9d69e09346822b781
+---
+ components/ipa/core/inc/wlan_ipa_priv.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/components/ipa/core/inc/wlan_ipa_priv.h b/components/ipa/core/inc/wlan_ipa_priv.h
+index c4b3e39..18cec0a 100644
+--- a/components/ipa/core/inc/wlan_ipa_priv.h
++++ b/components/ipa/core/inc/wlan_ipa_priv.h
+@@ -680,7 +680,7 @@ struct wlan_ipa_priv {
+ 		  "%s:%d: "fmt, __func__, __LINE__, ## args)
+ 
+ #define WLAN_IPA_IS_CONFIG_ENABLED(_ipa_cfg, _mask) \
+-	(((_ipa_cfg)->ipa_config & (_mask)) == (_mask))
++	((!!_ipa_cfg) && (((_ipa_cfg)->ipa_config & (_mask)) == (_mask)))
+ 
+ #define BW_GET_DIFF(_x, _y) (unsigned long)((ULONG_MAX - (_y)) + (_x) + 1)
+ 
+-- 
+1.9.1
+
