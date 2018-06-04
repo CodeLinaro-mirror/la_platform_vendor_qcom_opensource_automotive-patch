@@ -1,31 +1,29 @@
-From 6cbbc9b17a9459a2856861c89c5eef9e46681fdf Mon Sep 17 00:00:00 2001
+From 63a80860af78d64b81073b0ca0f045a23b2da71c Mon Sep 17 00:00:00 2001
 From: Vivek Kumar <vivekuma@codeaurora.org>
-Date: Fri, 18 May 2018 14:23:53 +0530
+Date: Mon, 4 Jun 2018 17:46:16 +0530
 Subject: [PATCH] Floating Patch for LA-GVM
 
-Base floating patch for LA-GVM
-including new USB changes
+Base floating patch for LA-GVM.
+Updates the kernel to boot as GVM.
 
-Change-Id: I4a63bfa5bb74173cc41fa19916209c465e018ef5
+Change-Id: Ie83d974a27bd457d09612f975db7a3409416a858
 Signed-off-by: Vivek Kumar <vivekuma@codeaurora.org>
 ---
- .../boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts |  15 ++-
+ .../boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts |   1 +
  arch/arm64/kernel/head.S                           |   4 +
  drivers/amba/bus.c                                 |  12 ++
  drivers/gpu/drm/msm/Kconfig                        |   1 +
- drivers/net/can/spi/rh850.c                        |   6 +
  drivers/platform/msm/gpio-usbdetect.c              | 133 +++++++++++++--------
  drivers/soc/qcom/boot_marker.c                     |  13 +-
- drivers/soc/qcom/scm_qcpe.c                        |   4 +-
+ drivers/soc/qcom/watchdog_v2.c                     |  18 ++-
  drivers/tty/serial/amba-pl011.c                    |   4 +
- drivers/tty/serial/msm_serial_hs.c                 |   7 ++
  drivers/usb/dwc3/core.c                            |   4 +-
  drivers/usb/phy/phy-msm-ssusb-qmp.c                |  32 +++--
- kernel/panic.c                                     |   5 +-
- 13 files changed, 164 insertions(+), 76 deletions(-)
+ kernel/panic.c                                     |   9 ++
+ 11 files changed, 158 insertions(+), 73 deletions(-)
 
 diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
-index 578ab55..d902f87 100644
+index 92f52a6..d902f87 100644
 --- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
 +++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
 @@ -57,6 +57,7 @@
@@ -36,34 +34,6 @@ index 578ab55..d902f87 100644
  	};
  
  	qcom,hab {
-@@ -190,7 +191,7 @@
- };
- 
- &usb_detect {
--	qcom,force-vbus-status-off;
-+	qcom,force-vbus-status-off; /*on - adb , off - MTMD*/
- };
- 
- &android_usb {
-@@ -201,6 +202,18 @@
- 	status = "okay";
- };
- 
-+&qusb_phy0 {
-+	status = "okay";
-+};
-+
-+&ssphy {
-+	status = "okay";
-+};
-+
-+&dbm_1p5 {
-+	status = "okay";
-+};
-+
- &pm8994_gpios {
- 	gpio@c600 { /* GPIO 7 - adv7481 INT3 */
- 		qcom,mode = <0>;
 diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
 index b8121a5..51d9801 100644
 --- a/arch/arm64/kernel/head.S
@@ -121,26 +91,6 @@ index cb3b25d..407a276 100644
  	select REGULATOR
  	select DRM_KMS_HELPER
  	select DRM_PANEL
-diff --git a/drivers/net/can/spi/rh850.c b/drivers/net/can/spi/rh850.c
-index d2b6e8c..3b18099 100644
---- a/drivers/net/can/spi/rh850.c
-+++ b/drivers/net/can/spi/rh850.c
-@@ -1134,9 +1134,15 @@ static int rh850_probe(struct spi_device *spi)
- 		}
- 	}
- 
-+#ifndef CONFIG_MSM_GVM_QUIN
- 	err = request_threaded_irq(spi->irq, NULL, rh850_irq,
- 				   IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
- 				   "rh850", priv_data);
-+#else
-+	err = request_threaded_irq(spi->irq, NULL, rh850_irq,
-+				   IRQF_TRIGGER_HIGH | IRQF_ONESHOT,
-+				   "rh850", priv_data);
-+#endif
- 	if (err) {
- 		dev_err(dev, "Failed to request irq: %d", err);
- 		goto unregister_candev;
 diff --git a/drivers/platform/msm/gpio-usbdetect.c b/drivers/platform/msm/gpio-usbdetect.c
 index 9768243..7cddd4c 100644
 --- a/drivers/platform/msm/gpio-usbdetect.c
@@ -336,25 +286,53 @@ index b3a6c9f..a555d9b 100644
  }
  
  void place_marker(const char *name)
-diff --git a/drivers/soc/qcom/scm_qcpe.c b/drivers/soc/qcom/scm_qcpe.c
-index c9df095..4188fef 100644
---- a/drivers/soc/qcom/scm_qcpe.c
-+++ b/drivers/soc/qcom/scm_qcpe.c
-@@ -416,12 +416,12 @@ static int scm_call_qcpe(u32 fn_id, struct scm_desc *desc)
- 	static bool opened;
- 	static u32 handle;
- 	u32 size_bytes;
--	int i;
--	uint64_t arglen = desc->arginfo & 0xf;
- 	struct smc_params_s smc_params = {0,};
- 	int ret;
- #ifdef CONFIG_GHS_VMM
- 	struct ion_handle *ihandle = NULL;
-+        int i;
-+        uint64_t arglen = desc->arginfo & 0xf;
- #endif
+diff --git a/drivers/soc/qcom/watchdog_v2.c b/drivers/soc/qcom/watchdog_v2.c
+index 625030f1..2c01693 100644
+--- a/drivers/soc/qcom/watchdog_v2.c
++++ b/drivers/soc/qcom/watchdog_v2.c
+@@ -1,4 +1,4 @@
+-/* Copyright (c) 2012-2017, The Linux Foundation. All rights reserved.
++/* Copyright (c) 2012-2018, The Linux Foundation. All rights reserved.
+  *
+  * This program is free software; you can redistribute it and/or modify
+  * it under the terms of the GNU General Public License version 2 and
+@@ -31,6 +31,9 @@
+ #include <soc/qcom/memory_dump.h>
+ #include <soc/qcom/minidump.h>
+ #include <soc/qcom/watchdog.h>
++#ifdef CONFIG_MSM_GVM_QUIN
++#include <linux/reboot.h>
++#endif
  
- 	pr_info("\nscm_call_qcpe: IN: 0x%x, 0x%x, 0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx\n",
+ #define MODULE_NAME "msm_watchdog"
+ #define WDT0_ACCSCSSNBARK_INT 0
+@@ -472,6 +475,18 @@ void msm_trigger_wdog_bite(void)
+ 	if (!wdog_data)
+ 		return;
+ 	pr_info("Causing a watchdog bite!");
++
++#ifdef CONFIG_MSM_GVM_QUIN
++
++       __raw_writel(1*WDT_HZ, wdog_data->base + WDT0_BARK_TIME);
++       __raw_writel(1*WDT_HZ, wdog_data->base + WDT0_BITE_TIME);
++       __raw_writel(1, wdog_data->base + WDT0_RST);
++       /* Make sure register write is complete before proceeding */
++       mb();
++       mdelay(5000);
++       emergency_restart();
++#else
++
+ 	__raw_writel(1, wdog_data->base + WDT0_BITE_TIME);
+ 	mb();
+ 	__raw_writel(1, wdog_data->base + WDT0_RST);
+@@ -483,6 +498,7 @@ void msm_trigger_wdog_bite(void)
+ 		__raw_readl(wdog_data->base + WDT0_EN),
+ 		__raw_readl(wdog_data->base + WDT0_BARK_TIME),
+ 		__raw_readl(wdog_data->base + WDT0_BITE_TIME));
++#endif
+ }
+ 
+ static irqreturn_t wdog_bark_handler(int irq, void *dev_id)
 diff --git a/drivers/tty/serial/amba-pl011.c b/drivers/tty/serial/amba-pl011.c
 index 2a2975c..35636ec 100644
 --- a/drivers/tty/serial/amba-pl011.c
@@ -370,27 +348,6 @@ index 2a2975c..35636ec 100644
  	uap->port.uartclk = clk_get_rate(uap->clk);
  
  	/* Clear pending error and receive interrupts */
-diff --git a/drivers/tty/serial/msm_serial_hs.c b/drivers/tty/serial/msm_serial_hs.c
-index 5da2f14..d7e5803 100644
---- a/drivers/tty/serial/msm_serial_hs.c
-+++ b/drivers/tty/serial/msm_serial_hs.c
-@@ -2676,9 +2676,16 @@ static int msm_hs_startup(struct uart_port *uport)
- 	msm_hs_resource_vote(msm_uport);
- 
- 	if (is_use_low_power_wakeup(msm_uport)) {
-+#ifdef CONFIG_MSM_GVM_QUIN
-+               ret = request_irq(msm_uport->wakeup.irq, msm_hs_wakeup_isr,
-+                                       IRQF_TRIGGER_HIGH | IRQF_ONESHOT,
-+                                       "msm_hs_wakeup", msm_uport);
-+
-+#else
- 		ret = request_irq(msm_uport->wakeup.irq, msm_hs_wakeup_isr,
- 					IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
- 					"msm_hs_wakeup", msm_uport);
-+#endif
- 		if (unlikely(ret)) {
- 			MSM_HS_ERR("%s():Err getting uart wakeup_irq %d\n",
- 				  __func__, ret);
 diff --git a/drivers/usb/dwc3/core.c b/drivers/usb/dwc3/core.c
 index 0744b14..0dd13f4 100644
 --- a/drivers/usb/dwc3/core.c
@@ -458,23 +415,39 @@ index a76a657..a27611f 100644
  
  	res = platform_get_resource_byname(pdev, IORESOURCE_MEM,
 diff --git a/kernel/panic.c b/kernel/panic.c
-index 75f564a..24b7360 100644
+index 75f564a..0a5bf33 100644
 --- a/kernel/panic.c
 +++ b/kernel/panic.c
-@@ -187,7 +187,10 @@ void panic(const char *fmt, ...)
- 	}
+@@ -26,6 +26,10 @@
+ #include <linux/console.h>
+ #include <soc/qcom/minidump.h>
+ 
++#ifdef CONFIG_MSM_GVM_QUIN
++#include <soc/qcom/watchdog.h>
++#endif
++
+ #define CREATE_TRACE_POINTS
+ #include <trace/events/exception.h>
+ 
+@@ -47,6 +51,7 @@ ATOMIC_NOTIFIER_HEAD(panic_notifier_list);
+ 
+ EXPORT_SYMBOL(panic_notifier_list);
+ 
++
+ static long no_blink(int state)
+ {
+ 	return 0;
+@@ -188,6 +193,10 @@ void panic(const char *fmt, ...)
  
  	trace_kernel_panic_late(0);
--
+ 
 +#ifdef CONFIG_MSM_GVM_QUIN
-+	pr_info("gvm delay 20s for backend wdog bite!\n");
-+	mdelay(20000);
++       msm_trigger_wdog_bite();
 +#endif
++
  	if (panic_timeout != 0) {
  		/*
  		 * This will not be a clean reboot, with everything
 -- 
 1.9.1
-
-
 
