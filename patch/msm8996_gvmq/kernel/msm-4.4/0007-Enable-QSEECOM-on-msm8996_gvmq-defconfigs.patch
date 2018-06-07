@@ -1,0 +1,31 @@
+From 3d752b4b5fa5e5793bdbebfabbeaf68306262cc8 Mon Sep 17 00:00:00 2001
+From: Youssef Youssef <yyoussef@codeaurora.org>
+Date: Thu, 7 Jun 2018 13:15:43 +0300
+Subject: [PATCH] Enable QSEECOM on msm8996_gvmq defconfigs
+
+---
+ arch/arm64/configs/msm-auto-gvm-perf_defconfig | 1 +
+ arch/arm64/configs/msm-auto-gvm_defconfig      | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/arch/arm64/configs/msm-auto-gvm-perf_defconfig b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
+index abe7279..a92b095 100644
+--- a/arch/arm64/configs/msm-auto-gvm-perf_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm-perf_defconfig
+@@ -393,3 +393,4 @@ CONFIG_CRYPTO_MD4=y
+ CONFIG_CRYPTO_ARC4=y
+ CONFIG_CRYPTO_TWOFISH=y
+ CONFIG_QMI_ENCDEC=y
++CONFIG_QSEECOM=y
+diff --git a/arch/arm64/configs/msm-auto-gvm_defconfig b/arch/arm64/configs/msm-auto-gvm_defconfig
+index 7b110b2..4b61be7 100644
+--- a/arch/arm64/configs/msm-auto-gvm_defconfig
++++ b/arch/arm64/configs/msm-auto-gvm_defconfig
+@@ -424,3 +424,4 @@ CONFIG_CRYPTO_MD4=y
+ CONFIG_CRYPTO_ARC4=y
+ CONFIG_CRYPTO_TWOFISH=y
+ CONFIG_QMI_ENCDEC=y
++CONFIG_QSEECOM=y
+-- 
+1.9.1
+
