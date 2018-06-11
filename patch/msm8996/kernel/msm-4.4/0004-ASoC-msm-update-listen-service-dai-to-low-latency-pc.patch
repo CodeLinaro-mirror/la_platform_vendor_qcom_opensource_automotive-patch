@@ -1,0 +1,409 @@
+From dbb8d667bf51dc817f6d2dafc03e12362afcc6f5 Mon Sep 17 00:00:00 2001
+From: Derek Chen <chenche@codeaurora.org>
+Date: Wed, 18 Apr 2018 14:23:10 -0400
+Subject: [PATCH] ASoC: msm: update listen service dai to low latency pcm
+
+Update listen 8 audio service DAI LINK to use low
+latency PCM session with multimedia22 frontend for
+extended concurrency support.
+Add routing for TDM RX CPU DAIs to MultiMedia22.
+
+Signed-off-by: Derek Chen <chenche@codeaurora.org>
+Change-Id: I3b67cf4b19773b714ca367941a86e6ac062c6597
+---
+ sound/soc/msm/apq8096-auto.c               |  24 ++++---
+ sound/soc/msm/qdsp6v2/msm-pcm-routing-v2.c | 106 ++++++++++++++++++-----------
+ 2 files changed, 81 insertions(+), 49 deletions(-)
+
+diff --git a/sound/soc/msm/apq8096-auto.c b/sound/soc/msm/apq8096-auto.c
+index d6473cc..0de8b02 100644
+--- a/sound/soc/msm/apq8096-auto.c
++++ b/sound/soc/msm/apq8096-auto.c
+@@ -5122,20 +5122,22 @@ static struct snd_soc_dai_link apq8096_common_dai_links[] = {
+ 		.be_id = MSM_FRONTEND_DAI_LSM7,
+ 	},
+ 	{
+-		.name = "Listen 8 Audio Service",
+-		.stream_name = "Listen 8 Audio Service",
+-		.cpu_dai_name = "LSM8",
+-		.platform_name = "msm-lsm-client",
++		.name = "MSM8996 LowLatency2",
++		.stream_name = "MultiMedia22",
++		.cpu_dai_name = "MultiMedia22",
++		.platform_name = "msm-pcm-dsp.1",
+ 		.dynamic = 1,
+-		.dpcm_capture = 1,
+-		.trigger = { SND_SOC_DPCM_TRIGGER_POST,
+-				 SND_SOC_DPCM_TRIGGER_POST },
+-		.no_host_mode = SND_SOC_DAI_LINK_NO_HOST,
+-		.ignore_suspend = 1,
+-		.ignore_pmdown_time = 1,
++		.async_ops = ASYNC_DPCM_SND_SOC_PREPARE,
++		.dpcm_playback = 1,
+ 		.codec_dai_name = "snd-soc-dummy-dai",
+ 		.codec_name = "snd-soc-dummy",
+-		.be_id = MSM_FRONTEND_DAI_LSM8,
++		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
++				SND_SOC_DPCM_TRIGGER_POST},
++		.ignore_suspend = 1,
++		/* this dainlink has playback support */
++		.ignore_pmdown_time = 1,
++		.be_id = MSM_FRONTEND_DAI_MULTIMEDIA22,
++		.ops = &apq8096_ll_ops,
+ 	},
+ 	{
+ 		.name = "MSM8996 LowLatency Loopback",
+diff --git a/sound/soc/msm/qdsp6v2/msm-pcm-routing-v2.c b/sound/soc/msm/qdsp6v2/msm-pcm-routing-v2.c
+index 6e83ee3..6351f0f 100644
+--- a/sound/soc/msm/qdsp6v2/msm-pcm-routing-v2.c
++++ b/sound/soc/msm/qdsp6v2/msm-pcm-routing-v2.c
+@@ -5784,6 +5784,9 @@ static const struct snd_kcontrol_new pri_tdm_rx_0_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_PRI_TDM_RX_0,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_PRI_TDM_RX_0,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_PRI_TDM_RX_0,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -5841,6 +5844,9 @@ static const struct snd_kcontrol_new pri_tdm_rx_1_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_PRI_TDM_RX_1,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_PRI_TDM_RX_1,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_PRI_TDM_RX_1,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -5898,6 +5904,9 @@ static const struct snd_kcontrol_new pri_tdm_rx_2_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_PRI_TDM_RX_2,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_PRI_TDM_RX_2,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_PRI_TDM_RX_2,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -5955,6 +5964,9 @@ static const struct snd_kcontrol_new pri_tdm_rx_3_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_PRI_TDM_RX_3,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_PRI_TDM_RX_3,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_PRI_TDM_RX_3,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6063,6 +6075,9 @@ static const struct snd_kcontrol_new sec_tdm_rx_0_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_SEC_TDM_RX_0,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_SEC_TDM_RX_0,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_SEC_TDM_RX_0,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6120,6 +6135,9 @@ static const struct snd_kcontrol_new sec_tdm_rx_1_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_SEC_TDM_RX_1,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_SEC_TDM_RX_1,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_SEC_TDM_RX_1,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6177,6 +6195,9 @@ static const struct snd_kcontrol_new sec_tdm_rx_2_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_SEC_TDM_RX_2,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_SEC_TDM_RX_2,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_SEC_TDM_RX_2,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6234,6 +6255,9 @@ static const struct snd_kcontrol_new sec_tdm_rx_3_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_SEC_TDM_RX_3,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_SEC_TDM_RX_3,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_SEC_TDM_RX_3,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6342,6 +6366,9 @@ static const struct snd_kcontrol_new tert_tdm_rx_0_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_TERT_TDM_RX_0,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_TERT_TDM_RX_0,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_TERT_TDM_RX_0,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6450,6 +6477,9 @@ static const struct snd_kcontrol_new tert_tdm_rx_1_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_TERT_TDM_RX_1,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_TERT_TDM_RX_1,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_TERT_TDM_RX_1,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6507,6 +6537,9 @@ static const struct snd_kcontrol_new tert_tdm_rx_2_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_TERT_TDM_RX_2,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_TERT_TDM_RX_2,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_TERT_TDM_RX_2,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6564,6 +6597,9 @@ static const struct snd_kcontrol_new tert_tdm_rx_3_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_TERT_TDM_RX_3,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_TERT_TDM_RX_3,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_TERT_TDM_RX_3,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6621,6 +6657,9 @@ static const struct snd_kcontrol_new tert_tdm_rx_4_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_TERT_TDM_RX_4,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_TERT_TDM_RX_4,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_TERT_TDM_RX_4,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6681,6 +6720,9 @@ static const struct snd_kcontrol_new quat_tdm_rx_0_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_QUAT_TDM_RX_0,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_QUAT_TDM_RX_0,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_QUAT_TDM_RX_0,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6792,6 +6834,9 @@ static const struct snd_kcontrol_new quat_tdm_rx_1_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_QUAT_TDM_RX_1,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_QUAT_TDM_RX_1,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_QUAT_TDM_RX_1,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6852,6 +6897,9 @@ static const struct snd_kcontrol_new quat_tdm_rx_2_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_QUAT_TDM_RX_2,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_QUAT_TDM_RX_2,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_QUAT_TDM_RX_2,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -6912,6 +6960,9 @@ static const struct snd_kcontrol_new quat_tdm_rx_3_mixer_controls[] = {
+ 	SOC_SINGLE_EXT("MultiMedia21", MSM_BACKEND_DAI_QUAT_TDM_RX_3,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA21, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
++	SOC_SINGLE_EXT("MultiMedia22", MSM_BACKEND_DAI_QUAT_TDM_RX_3,
++	MSM_FRONTEND_DAI_MULTIMEDIA22, 1, 0, msm_routing_get_audio_mixer,
++	msm_routing_put_audio_mixer),
+ 	SOC_SINGLE_EXT("MultiMedia26", MSM_BACKEND_DAI_QUAT_TDM_RX_3,
+ 	MSM_FRONTEND_DAI_MULTIMEDIA26, 1, 0, msm_routing_get_audio_mixer,
+ 	msm_routing_put_audio_mixer),
+@@ -13720,6 +13771,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"PRI_TDM_RX_0", NULL, "PRI_TDM_RX_0 Audio Mixer"},
+ 
+@@ -13740,6 +13792,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"PRI_TDM_RX_1 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"PRI_TDM_RX_1 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"PRI_TDM_RX_1 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"PRI_TDM_RX_1 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"PRI_TDM_RX_1 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"PRI_TDM_RX_1", NULL, "PRI_TDM_RX_1 Audio Mixer"},
+ 
+@@ -13760,6 +13813,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"PRI_TDM_RX_2 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"PRI_TDM_RX_2 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"PRI_TDM_RX_2 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"PRI_TDM_RX_2 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"PRI_TDM_RX_2 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"PRI_TDM_RX_2", NULL, "PRI_TDM_RX_2 Audio Mixer"},
+ 
+@@ -13780,6 +13834,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"PRI_TDM_RX_3 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"PRI_TDM_RX_3 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"PRI_TDM_RX_3 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"PRI_TDM_RX_3 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"PRI_TDM_RX_3 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"PRI_TDM_RX_3", NULL, "PRI_TDM_RX_3 Audio Mixer"},
+ 
+@@ -13818,6 +13873,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"SEC_TDM_RX_0", NULL, "SEC_TDM_RX_0 Audio Mixer"},
+ 
+@@ -13838,6 +13894,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"SEC_TDM_RX_1 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"SEC_TDM_RX_1 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"SEC_TDM_RX_1 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"SEC_TDM_RX_1 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"SEC_TDM_RX_1 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"SEC_TDM_RX_1", NULL, "SEC_TDM_RX_1 Audio Mixer"},
+ 
+@@ -13858,6 +13915,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"SEC_TDM_RX_2 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"SEC_TDM_RX_2 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"SEC_TDM_RX_2 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"SEC_TDM_RX_2 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"SEC_TDM_RX_2 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"SEC_TDM_RX_2", NULL, "SEC_TDM_RX_2 Audio Mixer"},
+ 
+@@ -13878,6 +13936,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"SEC_TDM_RX_3 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"SEC_TDM_RX_3 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"SEC_TDM_RX_3 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"SEC_TDM_RX_3 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"SEC_TDM_RX_3 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"SEC_TDM_RX_3", NULL, "SEC_TDM_RX_3 Audio Mixer"},
+ 
+@@ -13916,6 +13975,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"TERT_TDM_RX_0 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"TERT_TDM_RX_0 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"TERT_TDM_RX_0 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"TERT_TDM_RX_0 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"TERT_TDM_RX_0 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"TERT_TDM_RX_0", NULL, "TERT_TDM_RX_0 Audio Mixer"},
+ 
+@@ -13954,6 +14014,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"TERT_TDM_RX_1 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"TERT_TDM_RX_1 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"TERT_TDM_RX_1 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"TERT_TDM_RX_1 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"TERT_TDM_RX_1 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"TERT_TDM_RX_1", NULL, "TERT_TDM_RX_1 Audio Mixer"},
+ 
+@@ -13974,6 +14035,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"TERT_TDM_RX_2 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"TERT_TDM_RX_2 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"TERT_TDM_RX_2 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"TERT_TDM_RX_2 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"TERT_TDM_RX_2 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"TERT_TDM_RX_2", NULL, "TERT_TDM_RX_2 Audio Mixer"},
+ 
+@@ -13994,6 +14056,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"TERT_TDM_RX_3 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"TERT_TDM_RX_3 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"TERT_TDM_RX_3 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"TERT_TDM_RX_3 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"TERT_TDM_RX_3 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"TERT_TDM_RX_3", NULL, "TERT_TDM_RX_3 Audio Mixer"},
+ 
+@@ -14014,6 +14077,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"TERT_TDM_RX_4 Audio Mixer", "MultiMedia15", "MM_DL15"},
+ 	{"TERT_TDM_RX_4 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"TERT_TDM_RX_4 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"TERT_TDM_RX_4 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"TERT_TDM_RX_4 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"TERT_TDM_RX_4", NULL, "TERT_TDM_RX_4 Audio Mixer"},
+ 
+@@ -14035,47 +14099,10 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"QUAT_TDM_RX_0 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"QUAT_TDM_RX_0 Audio Mixer", "MultiMedia20", "MM_DL20"},
+ 	{"QUAT_TDM_RX_0 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"QUAT_TDM_RX_0 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"QUAT_TDM_RX_0 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"QUAT_TDM_RX_0", NULL, "QUAT_TDM_RX_0 Audio Mixer"},
+ 
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia1", "MM_DL1"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia2", "MM_DL2"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia3", "MM_DL3"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia4", "MM_DL4"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia5", "MM_DL5"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia6", "MM_DL6"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia7", "MM_DL7"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia8", "MM_DL8"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia9", "MM_DL9"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia10", "MM_DL10"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia11", "MM_DL11"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia12", "MM_DL12"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia13", "MM_DL13"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia14", "MM_DL14"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia15", "MM_DL15"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia16", "MM_DL16"},
+-	{"PRI_TDM_RX_0 Audio Mixer", "MultiMedia26", "MM_DL26"},
+-	{"PRI_TDM_RX_0", NULL, "PRI_TDM_RX_0 Audio Mixer"},
+-
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia1", "MM_DL1"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia2", "MM_DL2"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia3", "MM_DL3"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia4", "MM_DL4"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia5", "MM_DL5"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia6", "MM_DL6"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia7", "MM_DL7"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia8", "MM_DL8"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia9", "MM_DL9"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia10", "MM_DL10"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia11", "MM_DL11"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia12", "MM_DL12"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia13", "MM_DL13"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia14", "MM_DL14"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia15", "MM_DL15"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia16", "MM_DL16"},
+-	{"SEC_TDM_RX_0 Audio Mixer", "MultiMedia26", "MM_DL26"},
+-	{"SEC_TDM_RX_0", NULL, "SEC_TDM_RX_0 Audio Mixer"},
+-
+ 	{"QUAT_TDM_TX_0 Audio Mixer", "MultiMedia1", "MM_DL1"},
+ 	{"QUAT_TDM_TX_0 Audio Mixer", "MultiMedia2", "MM_DL2"},
+ 	{"QUAT_TDM_TX_0 Audio Mixer", "MultiMedia3", "MM_DL3"},
+@@ -14112,6 +14139,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"QUAT_TDM_RX_1 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"QUAT_TDM_RX_1 Audio Mixer", "MultiMedia20", "MM_DL20"},
+ 	{"QUAT_TDM_RX_1 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"QUAT_TDM_RX_1 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"QUAT_TDM_RX_1 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"QUAT_TDM_RX_1", NULL, "QUAT_TDM_RX_1 Audio Mixer"},
+ 
+@@ -14133,6 +14161,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"QUAT_TDM_RX_2 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"QUAT_TDM_RX_2 Audio Mixer", "MultiMedia20", "MM_DL20"},
+ 	{"QUAT_TDM_RX_2 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"QUAT_TDM_RX_2 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"QUAT_TDM_RX_2 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"QUAT_TDM_RX_2", NULL, "QUAT_TDM_RX_2 Audio Mixer"},
+ 
+@@ -14154,6 +14183,7 @@ static const struct snd_soc_dapm_route intercon[] = {
+ 	{"QUAT_TDM_RX_3 Audio Mixer", "MultiMedia16", "MM_DL16"},
+ 	{"QUAT_TDM_RX_3 Audio Mixer", "MultiMedia20", "MM_DL20"},
+ 	{"QUAT_TDM_RX_3 Audio Mixer", "MultiMedia21", "MM_DL21"},
++	{"QUAT_TDM_RX_3 Audio Mixer", "MultiMedia22", "MM_DL22"},
+ 	{"QUAT_TDM_RX_3 Audio Mixer", "MultiMedia26", "MM_DL26"},
+ 	{"QUAT_TDM_RX_3", NULL, "QUAT_TDM_RX_3 Audio Mixer"},
+ 
+-- 
+1.9.1
+

@@ -1,0 +1,107 @@
+From ab107a880815e02d40ed373e05581c73b8c296de Mon Sep 17 00:00:00 2001
+From: Derek Chen <chenche@codeaurora.org>
+Date: Tue, 3 Apr 2018 12:03:14 -0400
+Subject: [PATCH] sepolicy: add policy for qti audiocontrol
+
+Added audiocontrol_qti domain and access for Qti
+AudioControl HAL Service.
+
+Change-Id: I86b0b2a88b766f2e48d26d022a61ee19057400c3
+---
+ vendor/msm8996/attributes              | 31 +++++++++++++++++++++++++++++++
+ vendor/msm8996/file_contexts           |  1 +
+ vendor/msm8996/hal_audiocontrol_qti.te | 32 ++++++++++++++++++++++++++++++++
+ 3 files changed, 64 insertions(+)
+ create mode 100644 vendor/msm8996/attributes
+ create mode 100644 vendor/msm8996/hal_audiocontrol_qti.te
+
+diff --git a/vendor/msm8996/attributes b/vendor/msm8996/attributes
+new file mode 100644
+index 0000000..dfb9c9d
+--- /dev/null
++++ b/vendor/msm8996/attributes
+@@ -0,0 +1,31 @@
++# Copyright (c) 2018, The Linux Foundation. All rights reserved.
++#
++# Redistribution and use in source and binary forms, with or without
++# modification, are permitted provided that the following conditions are
++# met:
++#     * Redistributions of source code must retain the above copyright
++#       notice, this list of conditions and the following disclaimer.
++#     * Redistributions in binary form must reproduce the above
++#       copyright notice, this list of conditions and the following
++#       disclaimer in the documentation and/or other materials provided
++#       with the distribution.
++#     * Neither the name of The Linux Foundation nor the names of its
++#       contributors may be used to endorse or promote products derived
++#       from this software without specific prior written permission.
++#
++# THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
++# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
++# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
++# ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
++# BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
++# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
++# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
++# BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
++# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
++# OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
++# IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++
++# HALs
++#attribute hal_audiocontrol;
++#attribute hal_audiocontrol_client;
++#attribute hal_audiocontrol_server;
+diff --git a/vendor/msm8996/file_contexts b/vendor/msm8996/file_contexts
+index 9e8441e..f772fb9 100644
+--- a/vendor/msm8996/file_contexts
++++ b/vendor/msm8996/file_contexts
+@@ -87,6 +87,7 @@
+ #
+ /(vendor|system/vendor)/bin/seccamd u:object_r:seccamd_exec:s0
+ /(vendor|system/vendor)/bin/hw/vendor.qti.hardware.automotive.vehicle@1\.0-service          u:object_r:hal_automotive_vehicle_qti_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor\.qti\.hardware\.automotive\.audiocontrol@1\.0-service     u:object_r:hal_audiocontrol_qti_exec:s0
+ 
+ ###################################
+ # sysfs files
+diff --git a/vendor/msm8996/hal_audiocontrol_qti.te b/vendor/msm8996/hal_audiocontrol_qti.te
+new file mode 100644
+index 0000000..fa12562
+--- /dev/null
++++ b/vendor/msm8996/hal_audiocontrol_qti.te
+@@ -0,0 +1,32 @@
++# Copyright (c) 2018, The Linux Foundation. All rights reserved.
++#
++# Redistribution and use in source and binary forms, with or without
++# modification, are permitted provided that the following conditions are
++# met:
++#     * Redistributions of source code must retain the above copyright
++#       notice, this list of conditions and the following disclaimer.
++#     * Redistributions in binary form must reproduce the above
++#       copyright notice, this list of conditions and the following
++#       disclaimer in the documentation and/or other materials provided
++#       with the distribution.
++#     * Neither the name of The Linux Foundation nor the names of its
++#       contributors may be used to endorse or promote products derived
++#       from this software without specific prior written permission.
++#
++# THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
++# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
++# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
++# ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
++# BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
++# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
++# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
++# BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
++# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
++# OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
++# IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++
++type hal_audiocontrol_qti, domain;
++hal_server_domain(hal_audiocontrol_qti, hal_audiocontrol)
++
++type hal_audiocontrol_qti_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(hal_audiocontrol_qti)
+-- 
+1.9.1
+
