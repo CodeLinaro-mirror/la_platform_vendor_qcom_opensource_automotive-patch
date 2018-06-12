@@ -1,0 +1,28 @@
+From d0c9c55c4fd19d29ba7c2558cc8f526b7a2fa390 Mon Sep 17 00:00:00 2001
+From: Baji Patthan <c_bpatth@codeaurora.org>
+Date: Thu, 17 May 2018 17:44:20 -0700
+Subject: [PATCH] btconfig: increase the buffer of prop
+
+Change-Id: I683eeae6d0908175df31effc5fa7edb3da7eaf59
+Signed-off-by: Baji Patthan <c_bpatth@codeaurora.org>
+---
+ tools/btconfig/btconfig.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tools/btconfig/btconfig.c b/tools/btconfig/btconfig.c
+index 9d9c678..5cb3c3e 100644
+--- a/tools/btconfig/btconfig.c
++++ b/tools/btconfig/btconfig.c
+@@ -75,8 +75,8 @@
+
+ #define WDS_SOCK "wdssock"
+
+-static char prop[100] = {0};
+-static char soc_type[100] = {0};
++static char prop[128] = {0};
++static char soc_type[128] = {0};
+ static bool nopatch = true;
+ static int g_rome_ver = 0;
+ bool is_qca_transport_uart = false;
+--
+1.9.1

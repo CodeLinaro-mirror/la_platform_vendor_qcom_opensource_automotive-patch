@@ -1,0 +1,3406 @@
+From f4b09a83b9e7427b83a194fbd7a94777d041d655 Mon Sep 17 00:00:00 2001
+From: Baji Patthan <bpatth@codeaurora.org>
+Date: Mon, 4 Jun 2018 13:49:51 -0700
+Subject: [PATCH] soc: qcom: hab: add support for Green Hills hypervisor
+
+HAB(Hypervisor ABstraction) is used for message transaction
+and buffer sharing among different virtual machines with the
+underlying hypervisor support. Here is the change to add HAB
+support for linux running in Green Hills hypervisor.
+
+Change-Id: I2817794c0274d5c96b528a4a54f377c79350f004
+Signed-off-by: Baji Patthan <bpatth@codeaurora.org>
+---
+ drivers/soc/qcom/hab/Kconfig         |   4 +
+ drivers/soc/qcom/hab/Makefile        |  22 +-
+ drivers/soc/qcom/hab/ghs_comm.c      | 193 ++++++++++++++
+ drivers/soc/qcom/hab/hab.c           | 280 ++++++++++++++------
+ drivers/soc/qcom/hab/hab.h           |  82 ++++--
+ drivers/soc/qcom/hab/hab_ghs.c       | 405 +++++++++++++++++++++++++++++
+ drivers/soc/qcom/hab/hab_ghs.h       |  49 ++++
+ drivers/soc/qcom/hab/hab_mem_linux.c |  11 +-
+ drivers/soc/qcom/hab/hab_mimex.c     |  18 +-
+ drivers/soc/qcom/hab/hab_msg.c       |  87 ++++---
+ drivers/soc/qcom/hab/hab_open.c      |  35 ++-
+ drivers/soc/qcom/hab/hab_parser.c    | 484 +++++++++++++++++++++++++++++++----
+ drivers/soc/qcom/hab/hab_pchan.c     |   4 +
+ drivers/soc/qcom/hab/hab_qvm.h       |   2 +-
+ drivers/soc/qcom/hab/hab_vchan.c     |  29 ++-
+ drivers/soc/qcom/hab/khab.c          |  45 ++--
+ drivers/soc/qcom/hab/qvm_comm.c      |   2 +-
+ include/linux/habmm.h                | 329 +++++++++++++++++++++++-
+ include/uapi/linux/Kbuild            |   3 +-
+ include/uapi/linux/hab_ioctl.h       | 116 +++++++++
+ include/uapi/linux/habmm.h           | 158 ------------
+ include/uapi/linux/habmmid.h         |  60 +++++
+ 22 files changed, 2024 insertions(+), 394 deletions(-)
+ create mode 100644 drivers/soc/qcom/hab/ghs_comm.c
+ create mode 100644 drivers/soc/qcom/hab/hab_ghs.c
+ create mode 100644 drivers/soc/qcom/hab/hab_ghs.h
+ create mode 100644 include/uapi/linux/hab_ioctl.h
+ delete mode 100644 include/uapi/linux/habmm.h
+ create mode 100644 include/uapi/linux/habmmid.h
+
+diff --git a/drivers/soc/qcom/hab/Kconfig b/drivers/soc/qcom/hab/Kconfig
+index 2e4f511..57da99b 100644
+--- a/drivers/soc/qcom/hab/Kconfig
++++ b/drivers/soc/qcom/hab/Kconfig
+@@ -5,3 +5,7 @@ config MSM_HAB
+ 	  Required for drivers to use the HAB API to communicate with the host
+ 	  OS.
+ 
++config MSM_AGL
++	bool "Enable built-in hab config"
++	help
++	  Use built-in configuration to setup hab driver
+diff --git a/drivers/soc/qcom/hab/Makefile b/drivers/soc/qcom/hab/Makefile
+index 77825be..22c0b68 100644
+--- a/drivers/soc/qcom/hab/Makefile
++++ b/drivers/soc/qcom/hab/Makefile
+@@ -8,8 +8,24 @@ msm_hab-objs = \
+ 	hab_mimex.o \
+ 	hab_mem_linux.o \
+ 	hab_pipe.o \
+-	qvm_comm.o \
+-	hab_qvm.o \
+ 	hab_parser.o
+ 
+-obj-$(CONFIG_MSM_HAB) += msm_hab.o
++
++ifdef CONFIG_GHS_VMM
++msm_hab_hyp-objs = \
++	ghs_comm.o \
++	hab_ghs.o
++
++ifndef CONFIG_MSM_AGL
++ccflags-y += -DHABMM_HC_VMID
++endif
++
++else
++ifdef CONFIG_MSM_GVM_QUIN
++msm_hab_hyp-objs = \
++	qvm_comm.o \
++	hab_qvm.o
++endif
++endif
++
++obj-$(CONFIG_MSM_HAB) += msm_hab.o msm_hab_hyp.o
+diff --git a/drivers/soc/qcom/hab/ghs_comm.c b/drivers/soc/qcom/hab/ghs_comm.c
+new file mode 100644
+index 0000000..fff258f
+--- /dev/null
++++ b/drivers/soc/qcom/hab/ghs_comm.c
+@@ -0,0 +1,193 @@
++/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 and
++ * only version 2 as published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ */
++#include "hab.h"
++#include "hab_ghs.h"
++
++int physical_channel_read(struct physical_channel *pchan,
++		void *payload,
++		size_t read_size)
++{
++	struct ghs_vdev *dev  = (struct ghs_vdev *)pchan->hyp_data;
++
++	/* size in header is only for payload excluding the header itself */
++	if (dev->read_size < read_size + sizeof(struct hab_header)) {
++		pr_warn("read %zd is less than requested %zd plus header %zd\n",
++			dev->read_size, read_size, sizeof(struct hab_header));
++		read_size = dev->read_size;
++	}
++
++	/* always skip the header */
++	memcpy(payload, (unsigned char *)dev->read_data +
++		sizeof(struct hab_header) + dev->read_offset, read_size);
++	dev->read_offset += read_size;
++	return read_size;
++}
++
++int physical_channel_send(struct physical_channel *pchan,
++		struct hab_header *header,
++		void *payload)
++{
++	int sizebytes = HAB_HEADER_GET_SIZE(*header);
++	struct ghs_vdev *dev  = (struct ghs_vdev *)pchan->hyp_data;
++	GIPC_Result result;
++	uint8_t *msg;
++
++	spin_lock_bh(&dev->io_lock);
++
++#ifdef __INTEGRITY
++	result = GIPC_WaitToSend(dev->endpoint);
++	if (result != GIPC_Success) {
++		spin_unlock_bh(&dev->io_lock);
++		pr_err("failed to wait to send %d!\n", result);
++		return -EBUSY;
++	}
++#endif
++	result = GIPC_PrepareMessage(dev->endpoint, sizebytes+sizeof(*header),
++		(void **)&msg);
++	if (result == GIPC_Full) {
++		spin_unlock_bh(&dev->io_lock);
++		/* need to wait for space! */
++		pr_err("failed to reserve send msg for %zd bytes!\n",
++			sizebytes+sizeof(*header));
++		return -EBUSY;
++	} else if (result != GIPC_Success) {
++		spin_unlock_bh(&dev->io_lock);
++		pr_err("failed to send %d due to error!\n", result);
++		return -ENOMEM;
++	}
++
++	if (HAB_HEADER_GET_TYPE(*header) == HAB_PAYLOAD_TYPE_PROFILE) {
++		struct timeval tv;
++		struct habmm_xing_vm_stat *pstat =
++					(struct habmm_xing_vm_stat *)payload;
++
++		do_gettimeofday(&tv);
++		pstat->tx_sec = tv.tv_sec;
++		pstat->tx_usec = tv.tv_usec;
++	}
++
++	memcpy(msg, header, sizeof(*header));
++
++	if (sizebytes)
++		memcpy(msg+sizeof(*header), payload, sizebytes);
++
++	result = GIPC_IssueMessage(dev->endpoint, sizebytes+sizeof(*header),
++		header->id_type_size);
++	spin_unlock_bh(&dev->io_lock);
++	if (result != GIPC_Success) {
++		pr_err("failed to send %d, ep %p, msg %p, sz %zd, prot %x\n",
++			result, dev->endpoint, msg, sizebytes+sizeof(*header),
++			   header->id_type_size);
++		return -EAGAIN;
++	}
++
++	return 0;
++}
++
++void physical_channel_rx_dispatch(unsigned long physical_channel)
++{
++	struct hab_header header;
++	struct physical_channel *pchan =
++		(struct physical_channel *)physical_channel;
++	struct ghs_vdev *dev = (struct ghs_vdev *)pchan->hyp_data;
++	GIPC_Result result;
++
++#if defined(__linux__)
++	uint32_t events;
++	unsigned long flags;
++
++	spin_lock_irqsave(&pchan->rxbuf_lock, flags);
++	events = kgipc_dequeue_events(dev->endpoint);
++	spin_unlock_irqrestore(&pchan->rxbuf_lock, flags);
++
++	if (events & (GIPC_EVENT_RESET))
++		pr_info("hab gipc RESET\n");
++	if (events & (GIPC_EVENT_RESETINPROGRESS))
++		pr_info("hab gipc RESETINPROGRESS\n");
++
++	if (events & (GIPC_EVENT_RECEIVEREADY)) {
++#endif
++		spin_lock_bh(&pchan->rxbuf_lock);
++		while (1) {
++			dev->read_size = 0;
++			dev->read_offset = 0;
++			result = GIPC_ReceiveMessage(dev->endpoint,
++					dev->read_data,
++					GIPC_RECV_BUFF_SIZE_BYTES,
++					&dev->read_size,
++					&header.id_type_size);
++
++			if (result == GIPC_Success || dev->read_size > 0) {
++				 /* handle corrupted msg? */
++				hab_msg_recv(pchan, dev->read_data);
++			} else if (result == GIPC_Empty) {
++				/* no more pending msg */
++				break;
++			} else {
++				pr_warn("recv unhandled result %d, size %zd\n",
++					result, dev->read_size);
++				break;
++			}
++		}
++		spin_unlock_bh(&pchan->rxbuf_lock);
++#if defined(__linux__)
++	}
++
++	if (events & (GIPC_EVENT_SENDREADY))
++		pr_info("kgipc send ready\n");
++#endif
++}
++
++#ifdef __INTEGRITY
++Value ghs_hyp_rx_dispatch(Address data)
++{
++	struct physical_channel *pchan =
++		(struct physical_channel *)data;
++	struct ghs_vdev *dev = (struct ghs_vdev *)pchan->hyp_data;
++	GIPC_Result result;
++
++#if 0
++	/* for native gipc doing synchronized mode */
++	if (dev->be)
++		GIPC_ExtractEndpoint(dev->channel, 1, &dev->endpoint);
++#else
++	/*
++	 * INTEGRITY endpoint is synchronized by choice, the Linux kernel side
++		is asynchronized as limitation from GHS
++	 */
++	result = GIPC_ModifyEndpoint(dev->endpoint, false, NULL, NULL);
++	if (result != GIPC_Success) {
++		HAB_LOG_ERR("endpoint switch to sync mode failed! ret %d, %s\n",
++			result, dev->name);
++	} else {
++		HAB_LOG_INFO("endpoint switch to sync mode passes for id %s!\n",
++			dev->name);
++	}
++#endif
++
++	while (1) {
++		result = GIPC_WaitToReceive(dev->endpoint);
++		if (result == GIPC_Reset) {
++			pr_warn("reset found: %s\n", dev->name);
++			GIPC_ClearReset(dev->endpoint);
++		} else if (result == GIPC_Success) {
++			physical_channel_rx_dispatch((unsigned long) pchan);
++		} else {
++			pr_err("Unknown error: %d\n", result);
++			/* do not leave this loop for next events */
++		}
++	}
++
++	return 0;
++}
++#endif
+diff --git a/drivers/soc/qcom/hab/hab.c b/drivers/soc/qcom/hab/hab.c
+index 5ca9457..5ccc685 100644
+--- a/drivers/soc/qcom/hab/hab.c
++++ b/drivers/soc/qcom/hab/hab.c
+@@ -21,6 +21,12 @@
+ 	.openlock = __SPIN_LOCK_UNLOCKED(&hab_devices[__num__].openlock)\
+ 	}
+ 
++#if defined(__linux__)
++static char hab_info_str[] = "$Change: 15825707 $ $Revision: #53 $";
++#else
++static char hab_info_str[] = "$Date: 2018/04/02 $ $Change: 15825707 $ $Revision: #53 $";
++#endif
++
+ /*
+  * The following has to match habmm definitions, order does not matter if
+  * hab config does not care either. When hab config is not present, the default
+@@ -47,6 +53,8 @@ static struct hab_device hab_devices[] = {
+ 	HAB_DEVICE_CNSTR(DEVICE_QCPE4_NAME, MM_QCPE_VM4, 17),
+ 	HAB_DEVICE_CNSTR(DEVICE_CLK1_NAME, MM_CLK_VM1, 18),
+ 	HAB_DEVICE_CNSTR(DEVICE_CLK2_NAME, MM_CLK_VM2, 19),
++	HAB_DEVICE_CNSTR(DEVICE_FDE1_NAME, MM_FDE_1, 20),
++	HAB_DEVICE_CNSTR(DEVICE_BUFFERQ1_NAME, MM_BUFFERQ_1, 21),
+ };
+ 
+ struct hab_driver hab_driver = {
+@@ -161,7 +169,7 @@ struct virtual_channel *frontend_open(struct uhab_context *ctx,
+ 		goto err;
+ 	}
+ 
+-	pchan = hab_pchan_find_domid(dev, dom_id);
++	pchan = hab_pchan_find_domid(dev, dom_id); /* guest can find its own id */
+ 	if (!pchan) {
+ 		pr_err("hab_pchan_find_domid failed: dom_id=%d\n", dom_id);
+ 		ret = -EINVAL;
+@@ -191,6 +199,7 @@ struct virtual_channel *frontend_open(struct uhab_context *ctx,
+ 	ret = hab_open_listen(ctx, dev, &request, &recv_request, 0);
+ 	if (ret || !recv_request) {
+ 		pr_err("hab_open_listen failed: %d\n", ret);
++		ret = -EINVAL;
+ 		goto err;
+ 	}
+ 
+@@ -220,7 +229,7 @@ err:
+ }
+ 
+ struct virtual_channel *backend_listen(struct uhab_context *ctx,
+-		unsigned int mm_id)
++		unsigned int mm_id, int timeout)
+ {
+ 	int ret;
+ 	int open_id;
+@@ -243,13 +252,21 @@ struct virtual_channel *backend_listen(struct uhab_context *ctx,
+ 		/* Wait for Init sequence */
+ 		hab_open_request_init(&request, HAB_PAYLOAD_TYPE_INIT,
+ 			NULL, 0, sub_id, 0);
+-		ret = hab_open_listen(ctx, dev, &request, &recv_request, 0);
++		ret = hab_open_listen(ctx, dev, &request, &recv_request, timeout);
+ 		if (ret || !recv_request) {
+-			pr_err("hab_open_listen failed: %d\n", ret);
++			if (!ret && !recv_request)
++				ret = -EINVAL;
++			if (-EAGAIN == ret) {
++				ret = -ETIMEDOUT;
++			} else {
++				/* device is closed */
++				pr_err("open request wait failed ctx closing %d, listen pchan %p\n",
++						ctx->closing, request.pchan);
++			}
+ 			goto err;
+ 		}
+ 
+-		otherend_vchan_id = recv_request->vchan_id;
++		otherend_vchan_id = recv_request->vchan_id; /* guest id from guest */
+ 		open_id = recv_request->open_id;
+ 		pchan = recv_request->pchan;
+ 		hab_pchan_get(pchan);
+@@ -276,10 +293,13 @@ struct virtual_channel *backend_listen(struct uhab_context *ctx,
+ 		/* Wait for Ack sequence */
+ 		hab_open_request_init(&request, HAB_PAYLOAD_TYPE_ACK,
+ 				pchan, 0, sub_id, open_id);
+-		ret = hab_open_listen(ctx, dev, &request, &recv_request, 0);
++		ret = hab_open_listen(ctx, dev, &request, &recv_request,
++			HAB_HS_TIMEOUT);
+ 
+ 		if (ret != -EAGAIN)
+ 			break;
++		else
++			pr_warn("retry opening on mmid %d\n", mm_id);
+ 
+ 		hab_vchan_put(vchan);
+ 		vchan = NULL;
+@@ -288,7 +308,7 @@ struct virtual_channel *backend_listen(struct uhab_context *ctx,
+ 	}
+ 
+ 	if (ret || !recv_request) {
+-		pr_err("backend_listen failed: %d\n", ret);
++		pr_err("mmid %d, ret %d, request %p\n", mm_id, ret, recv_request);
+ 		ret = -EINVAL;
+ 		goto err;
+ 	}
+@@ -297,7 +317,8 @@ struct virtual_channel *backend_listen(struct uhab_context *ctx,
+ 	hab_pchan_put(pchan);
+ 	return vchan;
+ err:
+-	pr_err("listen on mmid %d failed\n", mm_id);
++	if (-ETIMEDOUT != ret)
++		pr_err("listen on mmid %d failed\n", mm_id);
+ 	if (vchan)
+ 		hab_vchan_put(vchan);
+ 	if (pchan)
+@@ -316,8 +337,9 @@ long hab_vchan_send(struct uhab_context *ctx,
+ 	struct hab_header header = HAB_HEADER_INITIALIZER;
+ 	int nonblocking_flag = flags & HABMM_SOCKET_SEND_FLAGS_NON_BLOCKING;
+ 
+-	if (sizebytes > HAB_MAX_MSG_SIZEBYTES) {
+-		pr_err("Message too large, %lu bytes\n", sizebytes);
++	if (sizebytes > HAB_HEADER_SIZE_MASK) {
++		pr_err("Message too large, %lu bytes, max is %d\n",
++			sizebytes, HAB_HEADER_SIZE_MASK);
+ 		return -EINVAL;
+ 	}
+ 
+@@ -328,11 +350,17 @@ long hab_vchan_send(struct uhab_context *ctx,
+ 	}
+ 
+ 	HAB_HEADER_SET_SIZE(header, sizebytes);
+-	if (flags & HABMM_SOCKET_SEND_FLAGS_XING_VM_STAT)
++	if (flags & HABMM_SOCKET_SEND_FLAGS_XING_VM_STAT) {
+ 		HAB_HEADER_SET_TYPE(header, HAB_PAYLOAD_TYPE_PROFILE);
+-	else
++		if (sizebytes < sizeof(struct habmm_xing_vm_stat)) {
++			pr_err("wrong profiling buffer size %zd, expect %zd!\n",
++				sizebytes,
++				sizeof(struct habmm_xing_vm_stat));
++			return -EINVAL;
++		}
++	} else {
+ 		HAB_HEADER_SET_TYPE(header, HAB_PAYLOAD_TYPE_MSG);
+-
++	}
+ 	HAB_HEADER_SET_ID(header, vchan->otherend_id);
+ 	HAB_HEADER_SET_SESSION_ID(header, vchan->session_id);
+ 
+@@ -346,7 +374,6 @@ long hab_vchan_send(struct uhab_context *ctx,
+ 		schedule();
+ 	}
+ 
+-
+ err:
+ 	if (vchan)
+ 		hab_vchan_put(vchan);
+@@ -354,18 +381,21 @@ err:
+ 	return ret;
+ }
+ 
+-struct hab_message *hab_vchan_recv(struct uhab_context *ctx,
++int hab_vchan_recv(struct uhab_context *ctx,
++				struct hab_message **message,
+ 				int vcid,
++				int *rsize,
+ 				unsigned int flags)
+ {
+ 	struct virtual_channel *vchan;
+-	struct hab_message *message;
+ 	int ret = 0;
+ 	int nonblocking_flag = flags & HABMM_SOCKET_RECV_FLAGS_NON_BLOCKING;
+ 
+ 	vchan = hab_get_vchan_fromvcid(vcid, ctx);
+-	if (!vchan)
+-		return ERR_PTR(-ENODEV);
++	if (!vchan) {
++		pr_err("vcid %X, vchan %p ctx %p\n", vcid, vchan, ctx);
++		return -ENODEV;
++	}
+ 
+ 	if (nonblocking_flag) {
+ 		/*
+@@ -376,18 +406,24 @@ struct hab_message *hab_vchan_recv(struct uhab_context *ctx,
+ 		physical_channel_rx_dispatch((unsigned long) vchan->pchan);
+ 	}
+ 
+-	message = hab_msg_dequeue(vchan, !nonblocking_flag);
+-	if (!message) {
+-		if (nonblocking_flag)
++	ret = hab_msg_dequeue(vchan, message, rsize, !nonblocking_flag);
++	if (!(*message)) {
++		if (nonblocking_flag) {
+ 			ret = -EAGAIN;
+-		else if (vchan->otherend_closed)
++		} else if (vchan->otherend_closed) {
+ 			ret = -ENODEV;
+-		else
++		} else if (ret == -EAGAIN) {
++			/* user can retry */
++		} else {
++			/* unknown error */
++			pr_err("unknow vcid %X failure %d msg size %d, reset to EPIPE\n",
++				   vcid, ret, *rsize);
+ 			ret = -EPIPE;
++		}
+ 	}
+ 
+ 	hab_vchan_put(vchan);
+-	return ret ? ERR_PTR(ret) : message;
++	return ret;
+ }
+ 
+ bool hab_is_loopback(void)
+@@ -398,6 +434,7 @@ bool hab_is_loopback(void)
+ int hab_vchan_open(struct uhab_context *ctx,
+ 		unsigned int mmid,
+ 		int32_t *vcid,
++		int32_t timeout,
+ 		uint32_t flags)
+ {
+ 	struct virtual_channel *vchan = NULL;
+@@ -412,7 +449,7 @@ int hab_vchan_open(struct uhab_context *ctx,
+ 	if (hab_is_loopback()) {
+ 		if (!hab_driver.loopback_num) {
+ 			hab_driver.loopback_num = 1;
+-			vchan = backend_listen(ctx, mmid);
++			vchan = backend_listen(ctx, mmid, timeout);
+ 		} else {
+ 			hab_driver.loopback_num = 0;
+ 			vchan = frontend_open(ctx, mmid, LOOPBACK_DOM);
+@@ -423,24 +460,29 @@ int hab_vchan_open(struct uhab_context *ctx,
+ 		if (dev) {
+ 			struct physical_channel *pchan =
+ 			hab_pchan_find_domid(dev, HABCFG_VMID_DONT_CARE);
+-
+-			if (pchan->is_be)
+-				vchan = backend_listen(ctx, mmid);
+-			else
+-				vchan = frontend_open(ctx, mmid,
+-						HABCFG_VMID_DONT_CARE);
++			if (pchan) {
++				if (pchan->is_be)
++					vchan = backend_listen(ctx, mmid, timeout);
++				else
++					vchan = frontend_open(ctx, mmid,
++							HABCFG_VMID_DONT_CARE);
++			} else {
++				pr_err("open on nonexistent pchan (mmid %x)", mmid);
++				return -ENODEV;
++			}
+ 		} else {
+ 			pr_err("failed to find device, mmid %d\n", mmid);
+ 		}
+ 	}
+ 
+ 	if (IS_ERR(vchan)) {
+-		pr_err("vchan open failed over mmid=%d\n", mmid);
++		if (-ETIMEDOUT != PTR_ERR(vchan) && -EAGAIN != PTR_ERR(vchan))
++			pr_err("vchan open failed %p mmid=%d\n", vchan, mmid);
+ 		return PTR_ERR(vchan);
+ 	}
+ 
+-	pr_debug("vchan id %x, remote id %x\n",
+-		vchan->id, vchan->otherend_id);
++	pr_info("vchan id %x, remote id %x, ctx %p\n",
++			vchan->id, vchan->otherend_id, ctx);
+ 
+ 	write_lock(&ctx->ctx_lock);
+ 	list_add_tail(&vchan->node, &ctx->vchannels);
+@@ -506,7 +548,7 @@ static int hab_initialize_pchan_entry(struct hab_device *mmid_device,
+ 	char pchan_name[MAX_VMID_NAME_SIZE];
+ 	struct physical_channel *pchan = NULL;
+ 	int ret;
+-	int vmid = is_be ? vmid_remote : vmid_local;
++	int vmid = is_be ? vmid_remote : vmid_local; /* used for naming only */
+ 
+ 	if (!mmid_device) {
+ 		pr_err("habdev %pK, vmid local %d, remote %d, is be %d\n",
+@@ -519,20 +561,27 @@ static int hab_initialize_pchan_entry(struct hab_device *mmid_device,
+ 
+ 	ret = habhyp_commdev_alloc((void **)&pchan, is_be, pchan_name,
+ 					vmid_remote, mmid_device);
+-	if (ret == 0) {
+-		pr_debug("pchan %s added, vmid local %d, remote %d, is_be %d, total %d\n",
+-				pchan_name, vmid_local, vmid_remote, is_be,
+-				mmid_device->pchan_cnt);
+-	} else {
++	if (ret) {
+ 		pr_err("failed %d to allocate pchan %s, vmid local %d, remote %d, is_be %d, total %d\n",
+ 				ret, pchan_name, vmid_local, vmid_remote,
+ 				is_be, mmid_device->pchan_cnt);
++	} else {
++		/* local/remote id setting should be kept in lower level */
++		pchan->vmid_local = vmid_local;
++		pchan->vmid_remote = vmid_remote;
++		pr_info("pchan %s mmid %s local %d remote %d role %d\n",
++				pchan_name, mmid_device->name,
++				pchan->vmid_local, pchan->vmid_remote, pchan->dom_id);
+ 	}
+ 
+ 	return ret;
+ }
+ 
+-static void hab_generate_pchan(struct local_vmid *settings, int i, int j)
++/*
++ * generate pchan list based on hab settings table.
++ * return status 0: success, otherwise failure
++ */
++static int hab_generate_pchan(struct local_vmid *settings, int i, int j)
+ {
+ 	int k, ret = 0;
+ 
+@@ -624,13 +673,31 @@ static void hab_generate_pchan(struct local_vmid *settings, int i, int j)
+ 					HABCFG_GET_BE(settings, i, j));
+ 		}
+ 		break;
+-
++	case MM_FDE_START/100:
++		for (k = MM_FDE_START + 1; k < MM_FDE_END; k++) {
++			ret += hab_initialize_pchan_entry(
++					find_hab_device(k),
++					settings->self,
++					HABCFG_GET_VMID(settings, i),
++					HABCFG_GET_BE(settings, i, j));
++		}
++		break;
++	case MM_BUFFERQ_START/100:
++		for (k = MM_BUFFERQ_START + 1; k < MM_BUFFERQ_END; k++) {
++			ret += hab_initialize_pchan_entry(
++					find_hab_device(k),
++					settings->self,
++					HABCFG_GET_VMID(settings, i),
++					HABCFG_GET_BE(settings, i, j));
++		}
++		break;
+ 	default:
+ 		pr_err("failed to find mmid %d, i %d, j %d\n",
+ 			HABCFG_GET_MMID(settings, i, j), i, j);
+ 
+ 		break;
+ 	}
++	return ret;
+ }
+ 
+ /*
+@@ -639,7 +706,7 @@ static void hab_generate_pchan(struct local_vmid *settings, int i, int j)
+  */
+ static int hab_generate_pchan_list(struct local_vmid *settings)
+ {
+-	int i, j;
++	int i, j, ret = 0;
+ 
+ 	/* scan by valid VMs, then mmid */
+ 	pr_debug("self vmid is %d\n", settings->self);
+@@ -651,12 +718,11 @@ static int hab_generate_pchan_list(struct local_vmid *settings)
+ 			for (j = 1; j <= HABCFG_MMID_AREA_MAX; j++) {
+ 				if (HABCFG_GET_MMID(settings, i, j)
+ 						!= HABCFG_VMID_INVALID)
+-					hab_generate_pchan(settings, i, j);
++					ret = hab_generate_pchan(settings, i, j);
+ 			}
+ 		}
+ 	}
+-
+-	return 0;
++	return ret;
+ }
+ 
+ /*
+@@ -668,7 +734,13 @@ int do_hab_parse(void)
+ 	int result;
+ 	int i;
+ 	struct hab_device *device;
+-	int pchan_total = 0;
++
++	/* single GVM is 2, multigvm is 2 or 3. GHS LV-GVM 2, LA-GVM 3 */
++	int default_gvmid = 2;
++#ifdef HABMM_HC_VMID
++	default_gvmid = 3;
++#endif
++	pr_info("hab parse starts for %s\n", hab_info_str);
+ 
+ 	/* first check if hypervisor plug-in is ready */
+ 	result = hab_hypervisor_register();
+@@ -677,7 +749,7 @@ int do_hab_parse(void)
+ 		return result;
+ 	}
+ 
+-	/* Initialize open Q before first pchan starts */
++	/* Initalize open Q before first pchan starts. Each is for one pchan list */
+ 	for (i = 0; i < hab_driver.ndevices; i++) {
+ 		device = &hab_driver.devp[i];
+ 		init_waitqueue_head(&device->openq);
+@@ -686,12 +758,12 @@ int do_hab_parse(void)
+ 	/* read in hab config and create pchans*/
+ 	memset(&hab_driver.settings, HABCFG_VMID_INVALID,
+ 				sizeof(hab_driver.settings));
+-
+ 	result = hab_parse(&hab_driver.settings);
+ 	if (result) {
+-		pr_warn("hab_parse failed and use the default settings\n");
+-		fill_default_gvm_settings(&hab_driver.settings, 2,
+-					MM_AUD_START, MM_ID_MAX);
++		pr_err("hab config open failed, prepare default gvm %d settings...\n",
++			   default_gvmid);
++		fill_default_gvm_settings(&hab_driver.settings, default_gvmid,
++						MM_AUD_START, MM_ID_MAX);
+ 	}
+ 
+ 	/* now generate hab pchan list */
+@@ -699,6 +771,7 @@ int do_hab_parse(void)
+ 	if (result) {
+ 		pr_err("generate pchan list failed, ret %d\n", result);
+ 	} else {
++		int pchan_total = 0;
+ 		for (i = 0; i < hab_driver.ndevices; i++) {
+ 			device = &hab_driver.devp[i];
+ 			pchan_total += device->pchan_cnt;
+@@ -710,6 +783,7 @@ int do_hab_parse(void)
+ 	return result;
+ }
+ 
++#if defined(__linux__)
+ static int hab_open(struct inode *inodep, struct file *filep)
+ {
+ 	int result = 0;
+@@ -761,10 +835,12 @@ static long hab_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
+ 	struct hab_close *close_param;
+ 	struct hab_recv *recv_param;
+ 	struct hab_send *send_param;
++	struct hab_info *info_param;
+ 	struct hab_message *msg;
+ 	void *send_data;
+ 	unsigned char data[256] = { 0 };
+ 	long ret = 0;
++	char names[30];
+ 
+ 	if (_IOC_SIZE(cmd) && (cmd & IOC_IN)) {
+ 		if (_IOC_SIZE(cmd) > sizeof(data))
+@@ -781,7 +857,9 @@ static long hab_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
+ 	case IOCTL_HAB_VC_OPEN:
+ 		open_param = (struct hab_open *)data;
+ 		ret = hab_vchan_open(ctx, open_param->mmid,
+-			&open_param->vcid, open_param->flags);
++			&open_param->vcid,
++			open_param->timeout,
++			open_param->flags);
+ 		break;
+ 	case IOCTL_HAB_VC_CLOSE:
+ 		close_param = (struct hab_close *)data;
+@@ -818,29 +896,25 @@ static long hab_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
+ 			break;
+ 		}
+ 
+-		msg = hab_vchan_recv(ctx, recv_param->vcid, recv_param->flags);
+-
+-		if (IS_ERR(msg)) {
+-			recv_param->sizebytes = 0;
+-			ret = PTR_ERR(msg);
+-			break;
+-		}
++		ret = hab_vchan_recv(ctx, &msg, recv_param->vcid,
++					&recv_param->sizebytes, recv_param->flags);
+ 
+-		if (recv_param->sizebytes < msg->sizebytes) {
+-			recv_param->sizebytes = 0;
+-			ret = -EINVAL;
+-		} else if (copy_to_user((void __user *)recv_param->data,
++		if (ret == 0 && msg) {
++			if (copy_to_user((void __user *)recv_param->data,
+ 					msg->data,
+ 					msg->sizebytes)) {
+-			pr_err("copy_to_user failed: vc=%x size=%d\n",
+-				recv_param->vcid, (int)msg->sizebytes);
+-			recv_param->sizebytes = 0;
+-			ret = -EFAULT;
+-		} else {
+-			recv_param->sizebytes = msg->sizebytes;
++				pr_err("copy_to_user failed: vc=%x size=%d\n",
++					   recv_param->vcid, (int)msg->sizebytes);
++				recv_param->sizebytes = 0;
++				ret = -EFAULT;
++			}
++		} else if (ret && msg) {
++			pr_warn("vcid %X recv failed %d and msg is still of %zd bytes\n",
++					recv_param->vcid, (int)ret, msg->sizebytes);
+ 		}
+ 
+-		hab_msg_free(msg);
++		if (msg)
++			hab_msg_free(msg);
+ 		break;
+ 	case IOCTL_HAB_VC_EXPORT:
+ 		ret = hab_mem_export(ctx, (struct hab_export *)data, 0);
+@@ -854,6 +928,28 @@ static long hab_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
+ 	case IOCTL_HAB_VC_UNIMPORT:
+ 		ret = hab_mem_unimport(ctx, (struct hab_unimport *)data, 0);
+ 		break;
++	case IOCTL_HAB_VC_QUERY:
++		info_param = (struct hab_info *)data;
++		if (!info_param->names || !info_param->namesize ||
++			info_param->namesize > sizeof(names)) {
++			pr_err("wrong param for vm info vcid %X, names %llX, sz %d\n",
++				   info_param->vcid, info_param->names, info_param->namesize);
++			ret = -EINVAL;
++			break;
++		}
++		ret = hab_vchan_query(ctx, info_param->vcid, (uint64_t *)&info_param->ids,
++							 names, info_param->namesize, 0);
++		if (!ret) {
++			if (copy_to_user((void __user *)info_param->names,
++							 names,
++							 info_param->namesize)) {
++				pr_err("copy_to_user failed: vc=%x size=%d\n",
++					   info_param->vcid, info_param->namesize*2);
++				info_param->namesize = 0;
++				ret = -EFAULT;
++			}
++		}
++		break;
+ 	default:
+ 		ret = -ENOIOCTLCMD;
+ 	}
+@@ -909,6 +1005,27 @@ static const struct dma_map_ops hab_dma_ops = {
+ 	.unmap_sg	= hab_unmap_sg,
+ };
+ 
++static int hab_power_down_callback(
++		struct notifier_block *nfb, unsigned long action, void *data)
++{
++
++	switch (action) {
++	case SYS_DOWN:
++	case SYS_HALT:
++	case SYS_POWER_OFF:
++		pr_info("reboot called %ld\n", action);
++		hab_hypervisor_unregister(); /* only for single VM guest */
++		break;
++	}
++	pr_info("reboot called %ld done\n", action);
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block hab_reboot_notifier = {
++	.notifier_call = hab_power_down_callback,
++};
++
++
+ static int __init hab_init(void)
+ {
+ 	int result;
+@@ -951,6 +1068,11 @@ static int __init hab_init(void)
+ 		goto err;
+ 	}
+ 
++	result = register_reboot_notifier(&hab_reboot_notifier);
++	if (result) {
++		pr_err("failed to register reboot notifier %d\n", result);
++	}
++
+ 	/* read in hab config, then configure pchans */
+ 	result = do_hab_parse();
+ 
+@@ -961,12 +1083,10 @@ static int __init hab_init(void)
+ 			result = -ENOMEM;
+ 			hab_hypervisor_unregister();
+ 			goto err;
+-		}
+-
+-		set_dma_ops(hab_driver.dev, &hab_dma_ops);
+-
+-		return result;
++		} else
++			set_dma_ops(hab_driver.dev, &hab_dma_ops);
+ 	}
++	return result;
+ 
+ err:
+ 	if (!IS_ERR_OR_NULL(hab_driver.dev))
+@@ -991,10 +1111,18 @@ static void __exit hab_exit(void)
+ 	class_destroy(hab_driver.class);
+ 	cdev_del(&hab_driver.cdev);
+ 	unregister_chrdev_region(dev, 1);
++	unregister_reboot_notifier(&hab_reboot_notifier);
++	pr_warn("hab exit called\n");
+ }
+ 
++#ifdef HAB_DESKTOP
++module_init(hab_init);
++module_exit(hab_exit);
++#else
+ subsys_initcall(hab_init);
+ module_exit(hab_exit);
++#endif
+ 
+ MODULE_DESCRIPTION("Hypervisor abstraction layer");
+ MODULE_LICENSE("GPL v2");
++#endif
+diff --git a/drivers/soc/qcom/hab/hab.h b/drivers/soc/qcom/hab/hab.h
+index d94467e..4656510 100644
+--- a/drivers/soc/qcom/hab/hab.h
++++ b/drivers/soc/qcom/hab/hab.h
+@@ -13,14 +13,17 @@
+ #ifndef __HAB_H
+ #define __HAB_H
+ 
+-#ifdef pr_fmt
+-#undef pr_fmt
++#if defined(__linux__)
++#define pr_fmt(fmt) "hab:%s:%d " fmt, __func__, __LINE__
++#else
++#define pr_fmt(fmt) "hab:" fmt
+ #endif
+-#define pr_fmt(fmt) "|hab:%s:%d|" fmt, __func__, __LINE__
+ 
++#if defined(__linux__)
+ #include <linux/types.h>
+ 
+ #include <linux/habmm.h>
++#include <linux/hab_ioctl.h>
+ 
+ #include <linux/kernel.h>
+ #include <linux/interrupt.h>
+@@ -40,6 +43,15 @@
+ #include <linux/uaccess.h>
+ #include <linux/dma-direction.h>
+ #include <linux/dma-mapping.h>
++#include <linux/jiffies.h>
++#include <linux/reboot.h>
++#elif defined(__QNXNTO__) || defined(__INTEGRITY)
++#include <stdint.h>
++#include <sys/time.h>
++#include "habmm.h"
++#include "hab_ioctl.h"
++#include "hab_utils.h"
++#endif
+ 
+ enum hab_payload_type {
+ 	HAB_PAYLOAD_TYPE_MSG = 0x0,
+@@ -81,9 +93,20 @@ enum hab_payload_type {
+ #define DEVICE_QCPE4_NAME "hab_qcpe_vm4"
+ #define DEVICE_CLK1_NAME "hab_clock_vm1"
+ #define DEVICE_CLK2_NAME "hab_clock_vm2"
++#define DEVICE_FDE1_NAME "hab_fde1"
++#define DEVICE_BUFFERQ1_NAME "hab_bufferq1"
++
++#define MAX_VMID_NAME_SIZE 30 /* make sure concascaded name is less than this value */
++
++#ifndef HABCFG_FILE_PATH
++#ifdef __QNXNTO__
++#define HABCFG_FILE_PATH "/lib64/"
++#else
++#define HABCFG_FILE_PATH "/etc/"
++#endif
++#endif
+ 
+-/* make sure concascaded name is less than this value */
+-#define MAX_VMID_NAME_SIZE 30
++#define HABCFG_FILE_NAME "hab_config.txt"
+ 
+ #define HABCFG_FILE_SIZE_MAX   256
+ #define HABCFG_MMID_AREA_MAX   (MM_ID_MAX/100)
+@@ -120,7 +143,11 @@ struct hab_header {
+ 	uint32_t session_id;
+ 	uint32_t signature;
+ 	uint32_t sequence;
++#ifdef __linux__
+ } __packed;
++#else
++} __attribute__((__packed__));
++#endif
+ 
+ /* "Size" of the HAB_HEADER_ID and HAB_VCID_ID must match */
+ #define HAB_HEADER_SIZE_SHIFT 0
+@@ -140,7 +167,8 @@ struct hab_header {
+ #define HAB_VCID_ID_MASK 0x000000FF
+ #define HAB_VCID_DOMID_MASK 0x0000FF00
+ #define HAB_VCID_MMID_MASK 0xFFFF0000
+-#define HAB_VCID_GET_ID(vcid) \
++
++#define HAB_VCID_GET_ID(vcid)							\
+ 	(((vcid) & HAB_VCID_ID_MASK) >> HAB_VCID_ID_SHIFT)
+ 
+ 
+@@ -178,12 +206,14 @@ struct hab_header {
+ 
+ #define HAB_HEADER_GET_SESSION_ID(header) ((header).session_id)
+ 
++#define HAB_HS_TIMEOUT (10*1000*1000)
++
+ struct physical_channel {
++	struct list_head node;
+ 	char name[MAX_VMID_NAME_SIZE];
+ 	int is_be;
+ 	struct kref refcount;
+ 	struct hab_device *habdev;
+-	struct list_head node;
+ 	struct idr vchan_idr;
+ 	spinlock_t vid_lock;
+ 
+@@ -191,11 +221,19 @@ struct physical_channel {
+ 	spinlock_t expid_lock;
+ 
+ 	void *hyp_data;
+-	int dom_id;
++	int dom_id; /* To rename! BE role: remote vmid; FE role: don't care */
++	int vmid_local; /* from DT or hab_config */
++	int vmid_remote;
++	char vmname_local[12]; /* from DT */
++	char vmname_remote[12];
+ 	int closed;
+ 
+ 	spinlock_t rxbuf_lock;
+ 
++	/* debug only */
++	uint32_t sequence_tx;
++	uint32_t sequence_rx;
++
+ 	/* vchans over this pchan */
+ 	struct list_head vchannels;
+ 	rwlock_t vchans_lock;
+@@ -218,7 +256,7 @@ struct hab_open_request {
+ struct hab_open_node {
+ 	struct hab_open_request request;
+ 	struct list_head node;
+-	int age;
++	int64_t age; /* sec */
+ };
+ 
+ struct hab_export_ack {
+@@ -241,7 +279,7 @@ struct hab_message {
+ 
+ struct hab_device {
+ 	char name[MAX_VMID_NAME_SIZE];
+-	unsigned int id;
++	uint32_t id;
+ 	struct list_head pchannels;
+ 	int pchan_cnt;
+ 	struct mutex pchan_lock;
+@@ -353,10 +391,15 @@ struct export_desc {
+ 	void *kva;
+ 	int                 payload_count;
+ 	unsigned char       payload[1];
++#ifdef __linux__
+ } __packed;
++#else
++} __attribute__((__packed__));
++#endif
+ 
+ int hab_vchan_open(struct uhab_context *ctx,
+-		unsigned int mmid, int32_t *vcid, uint32_t flags);
++		unsigned int mmid, int32_t *vcid,
++		int32_t timeout, uint32_t flags);
+ void hab_vchan_close(struct uhab_context *ctx,
+ 		int32_t vcid);
+ long hab_vchan_send(struct uhab_context *ctx,
+@@ -364,9 +407,11 @@ long hab_vchan_send(struct uhab_context *ctx,
+ 		size_t sizebytes,
+ 		void *data,
+ 		unsigned int flags);
+-struct hab_message *hab_vchan_recv(struct uhab_context *ctx,
+-				int vcid,
+-				unsigned int flags);
++int hab_vchan_recv(struct uhab_context *ctx,
++		struct hab_message **msg,
++		int vcid,
++		int *rsize,
++		unsigned int flags);
+ void hab_vchan_stop(struct virtual_channel *vchan);
+ void hab_vchans_stop(struct physical_channel *pchan);
+ void hab_vchan_stop_notify(struct virtual_channel *vchan);
+@@ -419,8 +464,8 @@ int habmem_imp_hyp_mmap(struct file *flip, struct vm_area_struct *vma);
+ 
+ 
+ void hab_msg_free(struct hab_message *message);
+-struct hab_message *hab_msg_dequeue(struct virtual_channel *vchan,
+-		int wait_flag);
++int hab_msg_dequeue(struct virtual_channel *vchan,
++		struct hab_message **msg, int *rsize, int wait_flag);
+ 
+ void hab_msg_recv(struct physical_channel *pchan,
+ 		struct hab_header *header);
+@@ -491,7 +536,7 @@ int physical_channel_send(struct physical_channel *pchan,
+ 
+ void physical_channel_rx_dispatch(unsigned long physical_channel);
+ 
+-int loopback_pchan_create(char *dev_name);
++int loopback_pchan_create(struct hab_device *dev, char *pchan_name);
+ 
+ int hab_parse(struct local_vmid *settings);
+ 
+@@ -502,6 +547,9 @@ int fill_default_gvm_settings(struct local_vmid *settings,
+ 
+ bool hab_is_loopback(void);
+ 
++int hab_vchan_query(struct uhab_context *ctx, int32_t vcid, uint64_t *ids,
++				   char *names, size_t name_size, uint32_t flags);
++
+ /* Global singleton HAB instance */
+ extern struct hab_driver hab_driver;
+ 
+diff --git a/drivers/soc/qcom/hab/hab_ghs.c b/drivers/soc/qcom/hab/hab_ghs.c
+new file mode 100644
+index 0000000..0b35263
+--- /dev/null
++++ b/drivers/soc/qcom/hab/hab_ghs.c
+@@ -0,0 +1,405 @@
++/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 and
++ * only version 2 as published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ */
++#include "hab.h"
++#include "hab_ghs.h"
++
++#if defined(__linux__)
++const char *dt_gipc_path_name[] = {
++	"testgipc1",
++	"testgipc2",
++	"testgipc3",
++	"testgipc4",
++	"testgipc5",
++	"testgipc6",
++	"testgipc7",
++	"testgipc8",
++	"testgipc9",
++	"testgipc10",
++	"testgipc11",
++	"testgipc12",
++	"testgipc13",
++	"testgipc14",
++	"testgipc15",
++	"testgipc16",
++	"testgipc17",
++	"testgipc18",
++	"testgipc19",
++	"testgipc20",
++	"testgipc21",
++	"testgipc22",
++};
++#elif defined(__INTEGRITY)
++static const fdt_header *SystemDtb;
++static DevTree Dt;
++
++#define GHS_IST_PRIO            253  /* higher number is higher priority */
++#define GHS_IST_STACK_LENGTH (4*1024) /* must match the off-stack msg array */
++
++/* the following has to match the dts settings */
++#define GIPC_VM_SET_CNT    22
++const char *dt_gipc_path_name[] = {
++	/* vm0 */
++	"/chosen/gipc/channelhab1/ep0",
++	"/chosen/gipc/channelhab2/ep0",
++	"/chosen/gipc/channelhab3/ep0",
++	"/chosen/gipc/channelhab4/ep0",
++	"/chosen/gipc/channelhab5/ep0",
++	"/chosen/gipc/channelhab6/ep0",
++	"/chosen/gipc/channelhab7/ep0",
++	"/chosen/gipc/channelhab8/ep0",
++	"/chosen/gipc/channelhab9/ep0",
++	"/chosen/gipc/channelhab10/ep0",
++	"/chosen/gipc/channelhab11/ep0",
++	"/chosen/gipc/channelhab12/ep0",
++	"/chosen/gipc/channelhab13/ep0",
++	"/chosen/gipc/channelhab14/ep0",
++	"/chosen/gipc/channelhab15/ep0",
++	"/chosen/gipc/channelhab16/ep0",
++	"/chosen/gipc/channelhab17/ep0",
++	"/chosen/gipc/channelhab18/ep0",
++	"/chosen/gipc/channelhab19/ep0",
++	"/chosen/gipc/channelhab20/ep0",
++	"/chosen/gipc/channelhab21/ep0",
++	"/chosen/gipc/channelhab22/ep0",
++	/* vm1 */
++	"/chosen/gipc/channel1hab1/ep0",
++	"/chosen/gipc/channel1hab2/ep0",
++	"/chosen/gipc/channel1hab3/ep0",
++	"/chosen/gipc/channel1hab4/ep0",
++	"/chosen/gipc/channel1hab5/ep0",
++	"/chosen/gipc/channel1hab6/ep0",
++	"/chosen/gipc/channel1hab7/ep0",
++	"/chosen/gipc/channel1hab8/ep0",
++	"/chosen/gipc/channel1hab9/ep0",
++	"/chosen/gipc/channel1hab10/ep0",
++	"/chosen/gipc/channel1hab11/ep0",
++	"/chosen/gipc/channel1hab12/ep0",
++	"/chosen/gipc/channel1hab13/ep0",
++	"/chosen/gipc/channel1hab14/ep0",
++	"/chosen/gipc/channel1hab15/ep0",
++	"/chosen/gipc/channel1hab16/ep0",
++	"/chosen/gipc/channel1hab17/ep0",
++	"/chosen/gipc/channel1hab18/ep0",
++	"/chosen/gipc/channel1hab19/ep0",
++	"/chosen/gipc/channel1hab20/ep0",
++	"/chosen/gipc/channel1hab21/ep0",
++	"/chosen/gipc/channel1hab22/ep0",
++};
++#endif
++
++static struct ghs_vmm_plugin_info_s {
++	const char **dt_name;
++	int curr;
++	int probe_cnt;
++} ghs_vmm_plugin_info = {
++	dt_gipc_path_name,
++	0,
++	ARRAY_SIZE(dt_gipc_path_name)
++};
++
++#if defined(__linux__)
++static void ghs_irq_handler(void *cookie)
++{
++	struct physical_channel *pchan = cookie;
++	struct ghs_vdev *dev =
++		(struct ghs_vdev *) (pchan ? pchan->hyp_data : NULL);
++
++	if (dev)
++		tasklet_schedule(&dev->task);
++}
++#endif /* __linux__ */
++
++/* static struct physical_channel *habhyp_commdev_alloc(int id) */
++int habhyp_commdev_alloc(void **commdev, int is_be, char *name, int vmid_remote,
++		struct hab_device *mmid_device)
++{
++	struct ghs_vdev *dev = NULL;
++	struct physical_channel *pchan = NULL;
++	struct physical_channel **ppchan = (struct physical_channel **)commdev;
++	int ret = 0;
++
++#if defined(__INTEGRITY)
++#define VM_GUEST_START_IDX 2 /* this idx has to match hab_parser setting */
++
++	GIPC_Result result;
++	DevTree_Node Node = NULL;
++	int i;
++	int gipc_idx_base;
++
++	vmid_remote -= VM_GUEST_START_IDX; /* this is only used on host */
++#endif
++	if (ghs_vmm_plugin_info.curr > ghs_vmm_plugin_info.probe_cnt) {
++		pr_err("too many commdev alloc %d, supported is %d\n",
++			ghs_vmm_plugin_info.curr,
++			ghs_vmm_plugin_info.probe_cnt);
++		ret = -ENOENT;
++		goto err;
++	}
++
++	dev = kzalloc(sizeof(*dev), GFP_KERNEL);
++	if (!dev) {
++		ret = -ENOMEM;
++		pr_err("allocate struct ghs_vdev failed %zu bytes on pchan %s\n",
++			sizeof(*dev), name);
++		goto err;
++	}
++
++	memset(dev, 0, sizeof(*dev));
++	spin_lock_init(&dev->io_lock);
++
++	/*
++	 * TODO: ExtractEndpoint is in ghs_comm.c because it blocks.
++	 *	Extrace and Request should be in roughly the same spot
++	 */
++	if (is_be) {
++		/* role is backend */
++		dev->be = 1;
++#if defined(__INTEGRITY)
++#if defined(GHS_LOOPBACK)
++		// native gipc channel creation
++		GetPageFromAddressSpaceFreeList(AddressSpaceObjectNumber(1), &dev->pmr_send);
++		GetPageFromAddressSpaceFreeList(AddressSpaceObjectNumber(1), &dev->pmr_recv);
++		result = GIPC_CreateChannel(dev->pmr_send, dev->pmr_recv, &dev->channel);
++		result = GIPC_RegisterEndpoint(dev->channel, 0, hab_driver.devp[ghs_vmm_plugin_info.curr].name);
++#else
++		if (vmid_remote < ghs_vmm_plugin_info.probe_cnt / GIPC_VM_SET_CNT) {
++			gipc_idx_base = vmid_remote * GIPC_VM_SET_CNT;
++		} else {
++			HAB_LOG_ERR("remote vmid overflow %d, expect < %d, for %s\n",
++						vmid_remote, vmid_remote * GIPC_VM_SET_CNT,
++						name);
++			ret = -ENOENT;
++			goto err;
++		}
++
++		if (Dt == NULL) {
++			CheckSuccess(DTB_RetrieveSystemDtb(&SystemDtb));
++			if (DevTree_User_ParseTree(SystemDtb, &Dt) != Success) {
++				HAB_LOG_ERR("DevTree_User_ParseTree failed!\n");
++				ret = -ENOENT;
++				goto err;
++			}
++		}
++
++		Node = DevTree_FindNodeByPath(Dt,
++			ghs_vmm_plugin_info.dt_name[ghs_vmm_plugin_info.curr]);
++		if (!Node) {
++			pr_err("DT FindNodeByPath failed %s id %d\n",
++			ghs_vmm_plugin_info.dt_name[ghs_vmm_plugin_info.curr],
++			ghs_vmm_plugin_info.curr);
++
++			ret = -ENOENT;
++			goto err;
++		}
++#define GHS_DT_QUERY_TIMEOUT 10000
++
++		while (1) {
++			result = DevTree_Node_ImportGipcEndpoint(Node,
++			&dev->endpoint);
++			if (result == Success) {
++				HAB_LOG_INFO("EP IMP OK! ret %d, %p, loop %d\n",
++					result, dev->endpoint, i);
++				break;
++			} else if (result == ResourceNotAvailable &&
++						i < GHS_DT_QUERY_TIMEOUT) {
++				/*dt is not available during bootup sometimes */
++				i++;
++				pr_warn("EP IMP timeout! %s ret %d cnt %d\n",
++					name, dev->endpoint, i);
++				usleep(1000);
++				continue;
++			} else {
++				pr_err("EP IMP failed! ret %d, %p, cnt %d\n",
++					result, dev->endpoint, i);
++				ret = -ENOENT;
++				goto err;
++			}
++		}
++#endif
++#endif
++	} else {
++		/* role is FE */
++#ifdef __linux__
++	struct device_node *gvh_dn;
++
++	gvh_dn = of_find_node_by_path("/aliases");
++	if (gvh_dn) {
++		const char *ep_path = NULL;
++		struct device_node *endpoint_dn;
++
++		ret = of_property_read_string(gvh_dn,
++			ghs_vmm_plugin_info.dt_name[ghs_vmm_plugin_info.curr],
++			&ep_path);
++		if (ret) {
++			pr_err("failed to read endpoint string! ret %d on %p\n",
++				ret, gvh_dn);
++		}
++
++		endpoint_dn = of_find_node_by_path(ep_path);
++		if (endpoint_dn) {
++			dev->endpoint = kgipc_endpoint_alloc(endpoint_dn);
++			if (IS_ERR(dev->endpoint)) {
++				ret = PTR_ERR(dev->endpoint);
++				pr_err("KGIPC alloc failed id: %d, ret: %d\n",
++					   ghs_vmm_plugin_info.curr, ret);
++				goto err;
++			} else {
++				pr_info("gipc ep found for %d, created %p\n",
++						ghs_vmm_plugin_info.curr,
++						dev->endpoint);
++			}
++		} else {
++			pr_err("of_parse_phandle failed id: %d\n",
++				   ghs_vmm_plugin_info.curr);
++			ret = -ENOENT;
++			goto err;
++		}
++	} else {
++		pr_err("of_find_compatible_node failed id: %d\n",
++			   ghs_vmm_plugin_info.curr);
++		ret = -ENOENT;
++		goto err;
++	}
++#endif
++	}
++	/* add pchan into the mmid_device list */
++	pchan = hab_pchan_alloc(mmid_device, vmid_remote);
++	if (!pchan) {
++		pr_err("hab_pchan_alloc failed for %s, cnt %d\n",
++			   mmid_device->name, mmid_device->pchan_cnt);
++		ret = -ENOMEM;
++		goto err;
++	}
++	pchan->closed = 0;
++	pchan->hyp_data = (void *)dev;
++	pchan->is_be = is_be;
++	strlcpy(dev->name, name, sizeof(dev->name));
++	*ppchan = pchan;
++	dev->read_data = kmalloc(GIPC_RECV_BUFF_SIZE_BYTES, GFP_KERNEL);
++	if (!dev->read_data) {
++		pr_err("allocate struct ghs_vdev failed for %d bytes\n",
++			GIPC_RECV_BUFF_SIZE_BYTES);
++		ret = -ENOMEM;
++		goto err;
++	} /* ToDo kfree */
++
++#ifdef __INTEGRITY
++	/* start task only for the first set of pchans */
++	result = CommonCreateTaskWithArgument(GHS_IST_PRIO,
++										  ghs_hyp_rx_dispatch,
++										  (Address)pchan,
++										  GHS_IST_STACK_LENGTH,
++										  name, &dev->task);
++	if (result != Success) {
++		pr_err("failed to create msg thread %s ret %X\n", name, result);
++		ret = -ENOMEM;
++		goto err;
++	} else {
++		Address a1, a2;
++		Value ts;
++
++		result = RunTask(dev->task);
++		if (result != Success) {
++			pr_err("failed to run task %s, ret %X\n", name, result);
++			ret = -ENOENT;
++			goto err;
++		}
++
++		result = GetTaskStatus(dev->task, &ts, &a1, &a2);
++		if (result != Success) {
++			pr_err("failed to get %s task status, ret %X\n",
++				   name, result);
++		} else {
++			if (ts == StatHalted || ts == StatException ||
++				ts == StatExited) {
++			  pr_err("task %s failed to run status %d!\n",
++					 name, ts);
++			  ret = -ENOMEM;
++			  goto err;
++			} else {
++				pr_err("task %s running!\n", name);
++			}
++		}
++	}
++#elif __linux__
++	tasklet_init(&dev->task, physical_channel_rx_dispatch,
++		(unsigned long) pchan);
++
++	ret = kgipc_endpoint_start_with_irq_callback(dev->endpoint,
++		ghs_irq_handler,
++		pchan);
++	if (ret) {
++		pr_err("irq alloc failed id: %d %s, ret: %d\n",
++				ghs_vmm_plugin_info.curr, name, ret);
++		goto err;
++	} else {
++		pr_info("ep irq handler started for %d %s, pchan %p, ret %d\n",
++				ghs_vmm_plugin_info.curr, name, pchan, ret);
++	}
++#endif
++	ghs_vmm_plugin_info.curr++; /* this value could be more than devp total */
++	return 0;
++err:
++	hab_pchan_put(pchan);
++	if (dev)
++		kfree(dev);
++	return ret;
++}
++
++int habhyp_commdev_dealloc(void *commdev)
++{
++	struct physical_channel *pchan = (struct physical_channel *)commdev;
++	struct ghs_vdev *dev = pchan->hyp_data;
++
++#ifdef __INTEGRITY
++	pr_warn("host side pchan %s deleted!\n", dev->name);
++#elif __linux__
++	kgipc_endpoint_free(dev->endpoint);
++#endif
++
++	kfree(dev);
++	hab_pchan_put(pchan);
++	return 0;
++}
++
++void hab_hypervisor_unregister(void)
++{
++	int status, i;
++	pr_info("total %d\n", hab_driver.ndevices);
++	for (i = 0; i < hab_driver.ndevices; i++) {
++		struct hab_device *dev = &hab_driver.devp[i];
++		struct physical_channel *pchan, *pchan_tmp;
++
++		list_for_each_entry_safe(pchan, pchan_tmp, &dev->pchannels, node) {
++			status = habhyp_commdev_dealloc(pchan);
++			if (status) {
++				pr_err("free pchan failed %p dev(%d) ret %d\n",
++					pchan, i, status);
++			}
++		}
++	}
++
++	ghs_vmm_plugin_info.curr = 0;
++}
++
++int hab_hypervisor_register(void)
++{
++	int ret = 0;
++#if defined(__linux__)
++	hab_driver.b_server_dom = 0;
++#else
++	hab_driver.b_server_dom = 1;
++#endif
++
++	return ret;
++}
+diff --git a/drivers/soc/qcom/hab/hab_ghs.h b/drivers/soc/qcom/hab/hab_ghs.h
+new file mode 100644
+index 0000000..e299bac
+--- /dev/null
++++ b/drivers/soc/qcom/hab/hab_ghs.h
+@@ -0,0 +1,49 @@
++/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 and
++ * only version 2 as published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ */
++#ifndef __HAB_GHS_H
++#define __HAB_GHS_H
++#ifdef __INTEGRITY
++#include <gipc/gipc_integrity.h>
++#include <gipc/gipc.h>
++#include <util/devtree_user_import.h>
++#include <util/devtree_gipc_user_import.h>
++#include <util/devtree_core.h>
++#include <util/devtree_user.h>
++#elif __linux__
++#include <ghs_vmm/kgipc.h>
++#endif
++#define GIPC_RECV_BUFF_SIZE_BYTES   (32*1024)
++
++struct ghs_vdev {
++	int be;
++	void *read_data; /* buffer to receive from gipc */
++	size_t read_size;
++	int read_offset;
++	GIPC_Endpoint endpoint;
++	spinlock_t io_lock;
++	char name[32];
++#ifdef __INTEGRITY
++	MemoryRegion pmr_send;
++	MemoryRegion pmr_recv;
++	GIPC_Channel channel;
++	Task task;
++#elif __linux__
++	struct tasklet_struct task;
++#endif
++};
++
++#ifdef __INTEGRITY
++Value ghs_hyp_rx_dispatch(Address data);
++#endif
++
++#endif /* __HAB_GHS_H */
+diff --git a/drivers/soc/qcom/hab/hab_mem_linux.c b/drivers/soc/qcom/hab/hab_mem_linux.c
+index ecc3f52..4e5f558 100644
+--- a/drivers/soc/qcom/hab/hab_mem_linux.c
++++ b/drivers/soc/qcom/hab/hab_mem_linux.c
+@@ -182,7 +182,8 @@ int habmem_hyp_grant_user(unsigned long address,
+ 		for (i = 0; i < page_count; i++)
+ 			item[i].pfn = page_to_pfn(pages[i]);
+ 	} else {
+-		pr_err("get %d user pages failed: %d\n", page_count, ret);
++		pr_err("get %d user pages failed %d flags %d\n",
++			page_count, ret, flags);
+ 	}
+ 
+ 	vfree(pages);
+@@ -294,6 +295,12 @@ long habmem_imp_hyp_map(void *imp_ctx,
+ 	}
+ 
+ 	pfn = pfn_table->first_pfn;
++	if (pfn_valid(pfn) == 0 ||  page_is_ram(pfn) == 0) {
++		pr_err("import sanity check failed on pfn %lx, valid %d, ram %d\n",
++			   pfn, pfn_valid(pfn), page_is_ram(pfn));
++		vfree(pages);
++		return -ENOMEM;
++	}
+ 	for (i = 0; i < pfn_table->nregions; i++) {
+ 		for (j = 0; j < pfn_table->region[i].size; j++) {
+ 			pages[k] = pfn_to_page(pfn+j);
+@@ -420,8 +427,6 @@ static int hab_map_fault(struct vm_area_struct *vma, struct vm_fault *vmf)
+ 		return VM_FAULT_SIGBUS;
+ 	}
+ 
+-	pr_debug("Fault page index %d\n", page_idx);
+-
+ 	page = pglist->pages[page_idx];
+ 	get_page(page);
+ 	vmf->page = page;
+diff --git a/drivers/soc/qcom/hab/hab_mimex.c b/drivers/soc/qcom/hab/hab_mimex.c
+index 6760159..a15d85d 100644
+--- a/drivers/soc/qcom/hab/hab_mimex.c
++++ b/drivers/soc/qcom/hab/hab_mimex.c
+@@ -63,7 +63,7 @@ static int hab_export_ack_wait(struct uhab_context *ctx,
+ 
+ 	ret = wait_event_interruptible_timeout(ctx->exp_wq,
+ 		hab_export_ack_find(ctx, expect_ack),
+-		HZ);
++		HAB_HS_TIMEOUT);
+ 	if (!ret || (ret == -ERESTARTSYS))
+ 		ret = -EAGAIN;
+ 	else if (ret > 0)
+@@ -229,8 +229,6 @@ int hab_mem_export(struct uhab_context *ctx,
+ 	if (!ctx || !param || param->sizebytes > HAB_MAX_EXPORT_SIZE)
+ 		return -EINVAL;
+ 
+-	pr_debug("vc %X, mem size %d\n", param->vcid, param->sizebytes);
+-
+ 	vchan = hab_get_vchan_fromvcid(param->vcid, ctx);
+ 	if (!vchan || !vchan->pchan) {
+ 		ret = -ENODEV;
+@@ -341,10 +339,6 @@ int hab_mem_import(struct uhab_context *ctx,
+ 		return ret;
+ 	}
+ 
+-	pr_debug("call map id: %d pcnt %d remote_dom %d 1st_ref:0x%X\n",
+-		exp->export_id, exp->payload_count, exp->domid_local,
+-		*((uint32_t *)exp->payload));
+-
+ 	ret = habmem_imp_hyp_map(ctx->import_ctx,
+ 		exp->payload,
+ 		exp->payload_count,
+@@ -359,8 +353,6 @@ int hab_mem_import(struct uhab_context *ctx,
+ 			exp->domid_local, *((uint32_t *)exp->payload));
+ 		return ret;
+ 	}
+-	pr_debug("import index %llx, kva %llx, kernel %d\n",
+-		exp->import_index, param->kva, kernel);
+ 
+ 	param->index = exp->import_index;
+ 	param->kva = (uint64_t)exp->kva;
+@@ -385,9 +377,6 @@ int hab_mem_unimport(struct uhab_context *ctx,
+ 			list_del(&exp->node);
+ 			ctx->import_total--;
+ 			found = 1;
+-
+-			pr_debug("found id:%d payload cnt:%d kernel:%d\n",
+-				exp->export_id, exp->payload_count, kernel);
+ 			break;
+ 		}
+ 	}
+@@ -400,10 +389,7 @@ int hab_mem_unimport(struct uhab_context *ctx,
+ 			exp->import_index,
+ 			exp->payload_count,
+ 			kernel);
+-		if (ret) {
+-			pr_err("unmap fail id:%d pcnt:%d kernel:%d\n",
+-				exp->export_id, exp->payload_count, kernel);
+-		}
++
+ 		param->kva = (uint64_t)exp->kva;
+ 		kfree(exp);
+ 	}
+diff --git a/drivers/soc/qcom/hab/hab_msg.c b/drivers/soc/qcom/hab/hab_msg.c
+index 700239a..3bc777f 100644
+--- a/drivers/soc/qcom/hab/hab_msg.c
++++ b/drivers/soc/qcom/hab/hab_msg.c
+@@ -28,8 +28,11 @@ hab_msg_alloc(struct physical_channel *pchan, size_t sizebytes)
+ 	struct hab_message *message;
+ 
+ 	message = kzalloc(sizeof(*message) + sizebytes, GFP_ATOMIC);
+-	if (!message)
++	if (!message) {
++	    pr_err("Out of memory! failed to allocate %zd bytes\n",
++		    sizeof(*message) + sizebytes);
+ 		return NULL;
++	}
+ 
+ 	message->sizebytes =
+ 		physical_channel_read(pchan, message->data, sizebytes);
+@@ -42,8 +45,9 @@ void hab_msg_free(struct hab_message *message)
+ 	kfree(message);
+ }
+ 
+-struct hab_message *
+-hab_msg_dequeue(struct virtual_channel *vchan, int wait_flag)
++int
++hab_msg_dequeue(struct virtual_channel *vchan, struct hab_message **msg,
++		int *rsize, int wait_flag)
+ {
+ 	struct hab_message *message = NULL;
+ 	int ret = 0;
+@@ -55,16 +59,36 @@ hab_msg_dequeue(struct virtual_channel *vchan, int wait_flag)
+ 				vchan->otherend_closed);
+ 	}
+ 
+-	/* return all the received messages before the remote close */
+-	if (!ret && !hab_rx_queue_empty(vchan)) {
++	if ((!ret || (ret == -ERESTARTSYS)) && !hab_rx_queue_empty(vchan)) {
+ 		spin_lock_bh(&vchan->rx_lock);
+ 		message = list_first_entry(&vchan->rx_list,
+ 				struct hab_message, node);
+-		list_del(&message->node);
++		if (message) {
++			if (*rsize >= message->sizebytes) {
++				/* msg can be safely retrieved in full */
++				list_del(&message->node);
++				ret = 0;
++				*rsize = message->sizebytes;
++			} else {
++				pr_err("rcv buffer too small %d < %zd\n",
++					   *rsize, message->sizebytes);
++				*rsize = message->sizebytes;
++				message = NULL;
++				ret = -EAGAIN; /* come back again */
++			}
++		}
+ 		spin_unlock_bh(&vchan->rx_lock);
++	} else if (ret == -ERESTARTSYS) {
++		pr_err("vcid %X, remote vcid %X, no message, interrupted?\n",
++		vchan->id, vchan->otherend_id);
++		ret = -EAGAIN; /* convert to retry status */
++		*rsize = 0;
++	} else {
++		/* no message received, retain the original status. what happened? */
++		*rsize = 0;
+ 	}
+-
+-	return message;
++	*msg = message;
++	return ret;
+ }
+ 
+ static void hab_msg_queue(struct virtual_channel *vchan,
+@@ -118,7 +142,7 @@ static int hab_receive_create_export_ack(struct physical_channel *pchan,
+ 		return -ENOMEM;
+ 
+ 	if (sizeof(ack_recvd->ack) != sizebytes)
+-		pr_err("exp ack size %lu is not as arrived %zu\n",
++		pr_err("exp ack size %zd is different than arrived %zd\n",
+ 				  sizeof(ack_recvd->ack), sizebytes);
+ 
+ 	if (physical_channel_read(pchan,
+@@ -126,11 +150,6 @@ static int hab_receive_create_export_ack(struct physical_channel *pchan,
+ 		sizebytes) != sizebytes)
+ 		return -EIO;
+ 
+-	pr_debug("receive export id %d, local vc %X, vd remote %X\n",
+-		ack_recvd->ack.export_id,
+-		ack_recvd->ack.vcid_local,
+-		ack_recvd->ack.vcid_remote);
+-
+ 	spin_lock_bh(&ctx->expq_lock);
+ 	list_add_tail(&ack_recvd->node, &ctx->exp_rxq);
+ 	spin_unlock_bh(&ctx->expq_lock);
+@@ -171,17 +190,16 @@ void hab_msg_recv(struct physical_channel *pchan,
+ 				payload_type, vchan_id, sizebytes, session_id);
+ 
+ 			if (sizebytes)
+-				pr_err("message is dropped\n");
+-
++				pr_err("message %d dropped no vchan, session id %d\n",
++					payload_type, session_id);
+ 			return;
+ 		} else if (vchan->otherend_closed) {
+ 			hab_vchan_put(vchan);
+-			pr_debug("vchan remote is closed, payload type %d, vchan id %x, sizebytes %zx, session %d\n",
+-				payload_type, vchan_id, sizebytes, session_id);
+-
++			pr_info("vchan remote is closed! payload type %d, vchan id %x, sizebytes %zx, session %d\n",
++						payload_type, vchan_id, sizebytes, session_id);
+ 			if (sizebytes)
+-				pr_err("message is dropped\n");
+-
++				pr_err("message %d dropped remote close, session id %d\n",
++					payload_type, session_id);
+ 			return;
+ 		}
+ 	} else {
+@@ -241,34 +259,29 @@ void hab_msg_recv(struct physical_channel *pchan,
+ 
+ 	case HAB_PAYLOAD_TYPE_CLOSE:
+ 		/* remote request close */
+-		pr_debug("remote side request close\n");
+-		pr_debug(" vchan id %X, other end %X, session %d\n",
+-				vchan->id, vchan->otherend_id, session_id);
++		pr_info("remote request close vcid %X, other id %X, session %d\n",
++					 vchan->id, vchan->otherend_id, session_id);
+ 		hab_vchan_stop(vchan);
+ 		break;
+ 
+ 	case HAB_PAYLOAD_TYPE_PROFILE:
+ 		do_gettimeofday(&tv);
+-
+ 		/* pull down the incoming data */
+ 		message = hab_msg_alloc(pchan, sizebytes);
+ 		if (!message) {
+-			pr_err("msg alloc failed\n");
+-			break;
++			pr_err("failed to allocate msg!Arrived msg will be lost!\n");
++		} else {
++			struct habmm_xing_vm_stat *pstat =
++				(struct habmm_xing_vm_stat *)message->data;
++			pstat->rx_sec = tv.tv_sec;
++			pstat->rx_usec = tv.tv_usec;
++			hab_msg_queue(vchan, message);
+ 		}
+-
+-		((uint64_t *)message->data)[2] = tv.tv_sec;
+-		((uint64_t *)message->data)[3] = tv.tv_usec;
+-		hab_msg_queue(vchan, message);
+ 		break;
+ 
+ 	default:
+-		pr_err("unknown msg is received\n");
+-		pr_err("payload type %d, vchan id %x\n",
+-				payload_type, vchan_id);
+-		pr_err("sizebytes %zx, session %d\n",
+-				sizebytes, session_id);
+-
++		pr_err("unknown msg received, payload type %d, vchan id %x, sizebytes %zx, session %d\n",
++			   payload_type, vchan_id, sizebytes, session_id);
+ 		break;
+ 	}
+ 	if (vchan)
+diff --git a/drivers/soc/qcom/hab/hab_open.c b/drivers/soc/qcom/hab/hab_open.c
+index 35f3281..1f833a9 100644
+--- a/drivers/soc/qcom/hab/hab_open.c
++++ b/drivers/soc/qcom/hab/hab_open.c
+@@ -12,6 +12,8 @@
+  */
+ #include "hab.h"
+ 
++#define HAB_OPEN_REQ_EXPIRE_TIME_S (3600*10)
++
+ void hab_open_request_init(struct hab_open_request *request,
+ 		int type,
+ 		struct physical_channel *pchan,
+@@ -41,6 +43,7 @@ int hab_open_request_send(struct hab_open_request *request)
+ 	return physical_channel_send(request->pchan, &header, &data);
+ }
+ 
++/* called when remote sends in open-request */
+ int hab_open_request_add(struct physical_channel *pchan,
+ 			size_t sizebytes, int request_type)
+ {
+@@ -48,6 +51,7 @@ int hab_open_request_add(struct physical_channel *pchan,
+ 	struct hab_device *dev = pchan->habdev;
+ 	struct hab_open_send_data data;
+ 	struct hab_open_request *request;
++	struct timeval tv;
+ 
+ 	node = kzalloc(sizeof(*node), GFP_ATOMIC);
+ 	if (!node)
+@@ -62,7 +66,10 @@ int hab_open_request_add(struct physical_channel *pchan,
+ 	request->vchan_id = data.vchan_id;
+ 	request->sub_id   = data.sub_id;
+ 	request->open_id  = data.open_id;
+-	node->age = 0;
++
++	do_gettimeofday(&tv);
++	node->age = tv.tv_sec + HAB_OPEN_REQ_EXPIRE_TIME_S +
++		tv.tv_usec/1000000;
+ 	hab_pchan_get(pchan);
+ 
+ 	spin_lock_bh(&dev->openlock);
+@@ -72,6 +79,7 @@ int hab_open_request_add(struct physical_channel *pchan,
+ 	return 0;
+ }
+ 
++/* local only */
+ static int hab_open_request_find(struct uhab_context *ctx,
+ 		struct hab_device *dev,
+ 		struct hab_open_request *listen,
+@@ -79,6 +87,7 @@ static int hab_open_request_find(struct uhab_context *ctx,
+ {
+ 	struct hab_open_node *node, *tmp;
+ 	struct hab_open_request *request;
++	struct timeval tv;
+ 	int ret = 0;
+ 
+ 	if (ctx->closing ||
+@@ -91,6 +100,8 @@ static int hab_open_request_find(struct uhab_context *ctx,
+ 	if (list_empty(&dev->openq_list))
+ 		goto done;
+ 
++	do_gettimeofday(&tv);
++
+ 	list_for_each_entry_safe(node, tmp, &dev->openq_list, node) {
+ 		request = (struct hab_open_request *)node;
+ 		if  (request->type == listen->type &&
+@@ -104,8 +115,9 @@ static int hab_open_request_find(struct uhab_context *ctx,
+ 			ret = 1;
+ 			break;
+ 		}
+-		node->age++;
+-		if (node->age > Q_AGE_THRESHOLD) {
++		if (node->age < (int64_t)tv.tv_sec + tv.tv_usec/1000000) {
++			pr_warn("open request type %d sub %d open %d\n",
++					request->type, request->sub_id, request->sub_id);
+ 			list_del(&node->node);
+ 			hab_open_request_free(request);
+ 		}
+@@ -121,7 +133,8 @@ void hab_open_request_free(struct hab_open_request *request)
+ 	if (request) {
+ 		hab_pchan_put(request->pchan);
+ 		kfree(request);
+-	}
++	} else
++		pr_err("empty request found\n");
+ }
+ 
+ int hab_open_listen(struct uhab_context *ctx,
+@@ -132,21 +145,29 @@ int hab_open_listen(struct uhab_context *ctx,
+ {
+ 	int ret = 0;
+ 
+-	if (!ctx || !listen || !recv_request)
++	if (!ctx || !listen || !recv_request) {
++		pr_err("open listen failed ctx %p, listen %p, recv_request %p\n",
++			ctx, listen, recv_request);
+ 		return -EINVAL;
++	}
+ 
+ 	*recv_request = NULL;
+ 	if (ms_timeout > 0) {
++		ms_timeout = msecs_to_jiffies(ms_timeout);
+ 		ret = wait_event_interruptible_timeout(dev->openq,
+ 			hab_open_request_find(ctx, dev, listen, recv_request),
+ 			ms_timeout);
+ 		if (!ret || (-ERESTARTSYS == ret))
+-			ret = -EAGAIN;
++			ret = -EAGAIN; /* condition not met */
+ 		else if (ret > 0)
+-			ret = 0;
++			ret = 0; /* condition met */
+ 	} else {
+ 		ret = wait_event_interruptible(dev->openq,
+ 			hab_open_request_find(ctx, dev, listen, recv_request));
++		if (ctx->closing)
++			ret = -ENODEV;
++		else if (-ERESTARTSYS == ret)
++			ret = -EAGAIN;
+ 	}
+ 
+ 	return ret;
+diff --git a/drivers/soc/qcom/hab/hab_parser.c b/drivers/soc/qcom/hab/hab_parser.c
+index da0a4a3..be07bd2 100644
+--- a/drivers/soc/qcom/hab/hab_parser.c
++++ b/drivers/soc/qcom/hab/hab_parser.c
+@@ -10,9 +10,59 @@
+  * GNU General Public License for more details.
+  *
+  */
++//define USE_FILESYS
++//#define USE_DEVICETREE
+ 
++#if defined(USE_FILESYS) && !defined(__QNXNTO__)
++#include <errno.h>
++#include <fcntl.h>
++#ifndef WIN32
++#include <unistd.h>
++#endif
++#include <stdio.h>
++#include <string.h>
++#include <stdint.h>
++#include <stdlib.h>
++#ifndef WIN32
++#include <sys/ioctl.h>
++#include <sys/mman.h>
++#include <sys/types.h>
++#include <pthread.h>
++#endif
++#include <stdarg.h>
++
++#include "../linux/habmm.h"
++
++#else
++/* in-driver compilation */
+ #include "hab.h"
++
++#if defined(__linux__) && defined(USE_DEVICETREE)
+ #include <linux/of.h>
++#endif
++
++#endif
++
++
++
++#if defined(USE_FILESYS) && !defined(__QNXNTO__)
++/* To be removed */
++#define pr_err printf
++#define pr_info printf
++#else
++#ifdef __linux__
++#define strtol simple_strtol
++/* kernel only definition */
++#endif
++
++#endif
++
++#if defined(__INTEGRITY)
++#include "errno.h" /* directly from \apps_proc\comp_201714\ansi */
++#define strsep(_p1_, _p2) (0)
++char __ghs_provides_fs;
++
++#endif
+ 
+ /*
+  * set valid mmid value in tbl to show this is valid entry. All inputs here are
+@@ -30,7 +80,7 @@ static int fill_vmid_mmid_tbl(struct vmid_mmid_desc *tbl, int32_t vm_start,
+ 		for (j = mmid_start; j < mmid_start + mmid_range; j++) {
+ 			/* sanity check */
+ 			if (tbl[i].mmid[j] != HABCFG_VMID_INVALID) {
+-				pr_err("overwrite previous setting, i %d, j %d, be %d\n",
++				pr_err("overwrite previous setting vmid %d, mmid %d, be %d\n",
+ 					i, j, tbl[i].is_listener[j]);
+ 			}
+ 			tbl[i].mmid[j] = j;
+@@ -43,9 +93,9 @@ static int fill_vmid_mmid_tbl(struct vmid_mmid_desc *tbl, int32_t vm_start,
+ 
+ void dump_settings(struct local_vmid *settings)
+ {
+-	int i, j;
+-
+ 	pr_debug("self vmid is %d\n", settings->self);
++#ifdef _DEBUG
++	int i, j;
+ 	for (i = 0; i < HABCFG_VMID_MAX; i++) {
+ 		pr_debug("remote vmid %d\n",
+ 			settings->vmid_mmid_list[i].vmid);
+@@ -55,69 +105,387 @@ void dump_settings(struct local_vmid *settings)
+ 				settings->vmid_mmid_list[i].is_listener[j]);
+ 		}
+ 	}
++#endif
+ }
+ 
+-int fill_default_gvm_settings(struct local_vmid *settings, int vmid_local,
+-				  int mmid_start, int mmid_end) {
+-	settings->self = vmid_local;
+-	/* default gvm always talks to host as vm0 */
+-	return fill_vmid_mmid_tbl(settings->vmid_mmid_list, 0, 1,
+-		mmid_start/100, (mmid_end-mmid_start)/100+1, HABCFG_BE_FALSE);
++
++#if !defined(USE_DEVICETREE)
++/* return parsed str in total bytes and the extracted values by -
++   0 and negative: parsing failed, no value extracted
++   positive: succeeded, exact bytes processed is returned
++*/
++int find_range(char *str_in, int *start, int *end)
++{
++	char *strval, *word1, *word2;
++	int byte_cnt;
++
++	strval = strsep(&str_in, " \t");
++	if (strval) {
++		byte_cnt = strlen(strval);/* this range is processed */
++		/* further separet the star and end */
++		word1 = strsep(&strval, "-");
++		word2 = strsep(&strval, "-");
++
++		if (word1 && word2) {
++			pr_info("found range %s %s\n", word1, word2);
++			*start = strtol(word1, NULL, 10);
++			*end = strtol(word2, NULL, 10);
++			return byte_cnt; /* count the whitespace? */
++		} else {
++			pr_info("found BE remote is %s\n", strval);
++			return 0;
++		}
++		/* ToDo: fill the table? Not yet */
++	} else {
++		pr_err("failed to find the range in %s\n", str_in);
++		return 0;
++	}
++	return 0; /* we should not come here */
++}
++
++/*
++	0 or negative: failed to find any meaningful mmids
++	positive: total mmid ranges found
++*/
++int parse_mmid(char *str_in, int32_t vmid_start, int32_t range,
++			int32_t be, struct vmid_mmid_desc *tbl )
++{
++	char *strval, *str_start = str_in;
++	int start, stop, range_cnt, bc, ret = -1;
++
++	start = stop = -1;
++	strval = strstr(str_start, HABCFG_ID_MMID); /* move to the start of this id */
++	range_cnt = 0;
++	while (strval) {
++		str_start = strval + strlen(HABCFG_ID_MMID); /* skip the id */
++		bc = find_range(str_start, &start, &stop);
++
++		if (bc > 0) {
++			if ((stop - start) < 0 || stop/100 >
++				HABCFG_MMID_AREA_MAX || start/100 <= 0) {
++				pr_err("find invalid FE MMID range %d - %d\n",
++					start, stop);
++					/* continue the search */
++			} else {
++				pr_info("find MMID range %d - %d\n", start, stop);
++				ret = fill_vmid_mmid_tbl (tbl, vmid_start, range,
++					start/100, (stop-start)/100 + 1, be);
++				if (ret) {
++					pr_err("Failed to fill in vmid mmid tbl vm(%d %d) "
++						"mmid(%d %d) be(%d)\n", vmid_start, range, start,
++						stop, be);
++				}
++			}
++			/* skip the range & the string minator */
++			str_start += (bc+1);
++			range_cnt++;
++		} else {
++			break;
++		}
++
++		/* if there is only one separator between mmid and next line, return */
++		if (str_start[0] == 'B' || str_start[0] == 'F' ||
++			str_start[0] == '\n') {
++			/* check HABCFG_ID_BE & HABCFG_ID_FE to make sure it is the same */
++			break;
++		}
++		strval = strstr(str_start, HABCFG_ID_MMID); /* find the next id */
++	} /* loop for all the mmid to extract the assocated ranges */
++
++	/* no more range to be found */
++	if (!range_cnt) {
++		pr_err("this MMID range is corrupted %s\n", strval);
++		return -EINVAL;
++	} else {
++		pr_info("total %d MMID ranges are found\n", range_cnt);
++		return range_cnt;
++	}
++}
++
++
++/* parse the input string and fill up the table
++	negative: failure
++	0 and positive: successful
++*/
++int parse_line(char *line_in, int32_t self, struct vmid_mmid_desc *tbl)
++{
++	char *str_start = line_in;
++	int ret =  HABCFG_FOUND_NOTHING;
++	char *strval, *word;
++	int val;
++	int start, stop;
++	int32_t vmid_start, vmid_range;
++
++	/* check local vmid for FE style from the beginning of the line*/
++	strval = strstr(line_in, HABCFG_ID_FE);
++	if (strval) {
++		strval += strlen(HABCFG_ID_FE);
++		word = strsep(&strval, " \t"); /* extract the value */
++		if (word) {
++			if (!strcmp(word, HABCFG_ID_DONTCARE)) {
++				pr_info("found FE local is %s\n", strval);
++				/* default to itself */
++				vmid_start = self;
++				vmid_range = 1;
++			} else {
++				val = strtol(word, NULL, 10);
++				if (val >= HABCFG_VMID_MAX || val < 0) {
++					pr_err("found invalid remote vmid %d\n", val);
++					return ret;
++				} else {
++					pr_info("found FE local is %d\n", val);
++					vmid_start = val;
++					vmid_range = 1;
++				}
++			}
++			str_start = strval; /* skip id & terminiator */
++
++			 /* Remote is BE, local is opener/FE */
++			ret = parse_mmid(str_start, vmid_start, vmid_range,
++				HABCFG_BE_FALSE, tbl);
++			/* FE and BE are not cascaded. skip the return, process new line */
++			if (ret > 0)
++				return 0; /* found mmids, return OK */
++			else
++				return ret; /* find nothing, return faiures */
++		} else {
++			pr_err("found no BE remote value %s\n", strval);
++			return ret;
++		}
++	} else {
++		pr_info("No BE found. Continue parsing %s for FE\n", line_in);
++	}
++
++	/* check local vmid role is BE style from the beginning of the line,
++	   then find out the remote FE ranges */
++	strval = strstr(line_in, HABCFG_ID_BE);
++	if (strval) {
++		strval += strlen(HABCFG_ID_BE);
++		word = strsep(&strval, " \t"); /* skip ID BE */
++		if (word) {
++			/* extract the remote range */
++			val = find_range(word, &start, &stop);
++			if (val > 0) {
++				vmid_start = start;
++				vmid_range = stop - start + 1;
++
++				/* continue parsing mmids */
++				str_start = strval; /* skip range & terminiator */
++				ret = parse_mmid(str_start, vmid_start, vmid_range,
++					HABCFG_BE_TRUE, tbl); /* remote is FE, so local is listener */
++
++			} else {
++				pr_err("failed to parse line %s\n", strval);
++				/* bail out or continue? */
++			}
++		} else {
++			pr_err("found no FE remote value %s\n", strval);
++			return ret;
++		}
++	} else {
++		pr_info("No FE found. Continue parsing %s\n", line_in);
++		return ret;
++	}
++	return ret;
+ }
+ 
+-static int hab_parse_dt(struct local_vmid *settings)
++/* 0: successful
++ * negative: various failure core
++ */
++int hab_parse_no_dt(struct local_vmid *settings)
++{
++	char file_path[128] = {0};
++#if !defined(USE_FILESYS) && defined(__linux__)
++/* for  __linux__ kernel only */
++	struct file *fp;
++#else
++	FILE *fp;
++#endif
++	long fsize;
++
++	/* please make sure the hab cfg file size is smaller than 256 characters
++		including the whitespaces */
++	char file_buf[HABCFG_FILE_SIZE_MAX] = {0};
++	int val;
++	int ret = 0;
++	char *fcur, *str_line, *strval, *word;
++	int line_cnt;
++
++#if !defined(USE_FILESYS) && defined(__linux__)
++	mm_segment_t oldfs;
++	loff_t fstart, fend, pos;
++#endif
++
++	strcpy(file_path, HABCFG_FILE_PATH);
++	strcat(file_path, HABCFG_FILE_NAME);
++
++#if !defined(USE_FILESYS) && defined(__linux__)
++	oldfs = get_fs();
++	set_fs(get_ds());
++	fp = filp_open(file_path, O_RDONLY, 0);
++	if (IS_ERR(fp)) {
++		/*err = PTR_ERR(filp);*/
++#elif defined(__INTEGRITY)
++	if (1) {
++		/* no file system support here */
++#else
++	fp = fopen(file_path, "rb");
++	if (!fp) {
++#endif
++		pr_err("failed to open %s\n", file_path);
++		return -ENOENT;
++	} else {
++		pr_info("find HAB config file at %s\n", file_path);
++	}
++
++#if !defined(USE_FILESYS) && defined(__linux__)
++	fstart = vfs_llseek(fp, 0, SEEK_SET);
++	fend = vfs_llseek(fp, 0, SEEK_END);
++	fsize = fend - fstart;
++#else
++	fseek(fp, 0, SEEK_END);
++	fsize = ftell(fp);
++#endif
++	if (fsize > sizeof(file_buf)) {
++		pr_err("cfg file size %ld is bigger than allowed %ld size\n", fsize, sizeof(file_buf));
++	}
++#if !defined(USE_FILESYS) && defined(__linux__)
++	vfs_llseek(fp, 0, SEEK_SET);
++	pos = 0;
++	val = vfs_read(fp, file_buf, fsize, &pos);
++#else
++	fseek(fp, 0, SEEK_SET);
++	val = fread(file_buf, 1, fsize, fp); /* read the whole file in once */
++#endif
++	if (val != fsize) {
++		pr_err("failed to read cfg into buffer ret %d bytes\n", val);
++	}
++#if !defined(USE_FILESYS) && defined(__linux__)
++	set_fs(oldfs);
++	filp_close(fp, NULL);
++#else
++	fclose(fp);
++#endif
++
++	/* pick up the configuration */
++
++	/* 1. check local vmid. this must be the first in cfg file */
++	line_cnt = 0;
++	fcur = file_buf;
++	fcur = strstr(fcur, HABCFG_ID_VMID);
++	if (fcur) {
++		strval = fcur+strlen(HABCFG_ID_VMID);
++		/* extract the number and prepare for the next line */
++		word = strsep(&strval, " ,\t\r\n");
++		if (word) {
++			val = strtol(word, NULL, 10);
++			if (val > HABCFG_VMID_MAX || val < 0) {
++				/* vmid sanity check */
++				pr_err("detect invalid vmid %d, expecting 0 to %d\n",
++							val, HABCFG_VMID_MAX);
++				return -ENFILE;
++			} else {
++				pr_info("found local VMID is %d\n", val);
++				settings->self = val;
++				fcur = strval;
++				line_cnt++;
++			}
++		} else {
++			pr_err("failed to find value after detect vmid string at offset %ld\n",
++						fcur - file_buf);
++			return -ENFILE;
++		}
++	} else {
++		pr_err("local vmid is not detected in %ld bytes file\n",
++					fsize);
++		return -ENFILE;
++	}
++
++	/* continue parsing after complete local vmid from a new line */
++	str_line = strsep(&fcur, ",\r\n");
++	while (str_line && fcur) {
++		line_cnt++;
++		ret = parse_line(str_line, settings->self, settings->vmid_mmid_list);
++		/* if one line is corrupted, do we still continue? */
++		if (ret < 0) {
++			pr_err("detect corrupted line %s at line cnt %d\n",
++				str_line, line_cnt);
++			break;
++		}
++		str_line = strsep(&fcur, ",\r\n"); /* go after next line */
++	}
++	pr_info("completed hab cfg file parsing %d lines\n", line_cnt);
++
++	/* only successfully parsed cfg file can be used for hab to boot */
++	if (line_cnt > 0) {
++		dump_settings(settings);
++		pr_info("hab cfg file successfully parsed for %ld bytes and %d lines!\n", fsize, line_cnt);
++		return 0;
++	} else {
++		pr_err("hab cfg parsing failed!\n");
++		return -ENOEXEC;
++	}
++
++	return ret;
++}
++
++#else
++/* device tree based parser */
++int hab_parse_dt(struct local_vmid *settings)
+ {
+ 	int result, i;
+ 	struct device_node *hab_node = NULL;
+ 	struct device_node *mmid_grp_node = NULL;
+ 	const char *role = NULL;
+ 	int tmp = -1, vmids_num;
+-	u32 vmids[16];
++    u32 vmids[16];
+ 	int32_t grp_start_id, be;
+ 
+ 	/* parse device tree*/
+-	pr_debug("parsing hab node in device tree...\n");
++	pr_info("parsing hab node in device tree...\n");
+ 	hab_node = of_find_compatible_node(NULL, NULL, "qcom,hab");
+ 	if (!hab_node) {
+ 		pr_err("no hab device tree node\n");
+-		return -ENODEV;
++		return -EINVAL;
+ 	}
+ 
+ 	/* read the local vmid of this VM, like 0 for host, 1 for AGL GVM */
+-	result = of_property_read_u32(hab_node, "vmid", &tmp);
++	result = of_property_read_u32(hab_node, "vmid",
++									&tmp);
+ 	if (result) {
+ 		pr_err("failed to read local vmid, result = %d\n", result);
+ 		return result;
++	} else {
++		pr_info("local vmid = %d\n", tmp);
++		settings->self = tmp;
+ 	}
+ 
+-	pr_debug("local vmid = %d\n", tmp);
+-	settings->self = tmp;
+-
+ 	for_each_child_of_node(hab_node, mmid_grp_node) {
+ 		/* read the group starting id */
+ 		result = of_property_read_u32(mmid_grp_node,
+ 				"grp-start-id", &tmp);
+ 		if (result) {
+-			pr_err("failed to read grp-start-id, result = %d\n",
+-				result);
++			pr_err("failed to read grp-start-id, result = %d\n", result);
+ 			return result;
++		} else {
++			pr_info("grp-start-id = %d\n", tmp);
++			grp_start_id = tmp;
+ 		}
+ 
+-		pr_debug("grp-start-id = %d\n", tmp);
+-		grp_start_id = tmp;
+-
+ 		/* read the role(fe/be) of these pchans in this mmid group */
+ 		result = of_property_read_string(mmid_grp_node, "role", &role);
+ 		if (result) {
+ 			pr_err("failed to get role, result = %d\n", result);
+ 			return result;
+-		}
++		} else {
++			pr_info("local role of this mmid group is %s\n", role);
+ 
+-		pr_debug("local role of this mmid group is %s\n", role);
+-		if (!strcmp(role, "be"))
+-			be = 1;
+-		else
+-			be = 0;
++			if (!strcmp(role, "be")) {
++				be = 1;
++			} else {
++				be = 0;
++			}
++		}
+ 
+ 		/* read the remote vmids for these pchans in this mmid group */
+ 		vmids_num = of_property_count_elems_of_size(mmid_grp_node,
+@@ -126,36 +494,64 @@ static int hab_parse_dt(struct local_vmid *settings)
+ 		result = of_property_read_u32_array(mmid_grp_node,
+ 					"remote-vmids", vmids, vmids_num);
+ 		if (result) {
+-			pr_err("failed to read remote-vmids, result = %d\n",
+-				result);
++			pr_err("failed to read remote-vmids, result = %d\n", result);
+ 			return result;
+-		}
+-
+-		for (i = 0; i < vmids_num; i++) {
+-			pr_debug("vmids_num = %d, vmids[%d] = %d\n",
+-				vmids_num, i, vmids[i]);
++		} else {
++			for (i = 0; i < vmids_num; i++) {
++				pr_info("vmids_num = %d, vmids[%d] = %d\n", vmids_num, i, vmids[i]);
+ 
+-			result = fill_vmid_mmid_tbl(
+-					settings->vmid_mmid_list,
+-					vmids[i], 1,
++				result = fill_vmid_mmid_tbl(settings->vmid_mmid_list, vmids[i], 1,
+ 					grp_start_id/100, 1, be);
+-			if (result) {
+-				pr_err("fill_vmid_mmid_tbl failed\n");
+-				return result;
++				if (result) {
++					pr_err("Failed to fill in vmid mmid tbl\n");
++					return result;
++				}
+ 			}
+ 		}
+-
+ 	}
+ 
++	pr_info("hab device tree node has been successfully pased, and here's the result.\n");
+ 	dump_settings(settings);
+ 	return 0;
+ }
++#endif
+ 
++/* 0: successful
++ * negative: various failure core
++ */
+ int hab_parse(struct local_vmid *settings)
+ {
+ 	int ret;
+-
++#ifdef USE_DEVICETREE
+ 	ret = hab_parse_dt(settings);
+-
++#else
++	ret = hab_parse_no_dt(settings);
++#endif
+ 	return ret;
+ }
++
++int fill_default_gvm_settings(struct local_vmid *settings, int vmid_local,
++							  int mmid_start, int mmid_end) {
++	int32_t be = HABCFG_BE_FALSE;
++	int32_t range = 1;
++	int32_t vmremote = 0; /* default to host[0] as local is guest[2] */
++
++#if defined(__INTEGRITY)
++	be = HABCFG_BE_TRUE; // GHS is always host
++#if defined(ENABLE_DUAL_GVM)
++	vmid_local = 0; /* local is host as 0 */;
++	vmremote = 2; /* assume guests are 2 and 3 */
++	range = 2; /* hardcoded until devTree query is ready for multiGVM */
++#endif
++#endif
++	settings->self = vmid_local;
++	/* default gvm always talks to host as vm0 */
++	return fill_vmid_mmid_tbl(settings->vmid_mmid_list, vmremote, range,
++		mmid_start/100, (mmid_end-mmid_start)/100+1, be);
++}
++
++#ifdef USE_FILESYS
++void main (void) {
++	hab_parse_no_dt();
++}
++#endif
+diff --git a/drivers/soc/qcom/hab/hab_pchan.c b/drivers/soc/qcom/hab/hab_pchan.c
+index 36bc29b..9a0728d 100644
+--- a/drivers/soc/qcom/hab/hab_pchan.c
++++ b/drivers/soc/qcom/hab/hab_pchan.c
+@@ -84,10 +84,14 @@ void hab_pchan_get(struct physical_channel *pchan)
+ {
+ 	if (pchan)
+ 		kref_get(&pchan->refcount);
++	else
++		pr_err("failed to find pchan in get\n");
+ }
+ 
+ void hab_pchan_put(struct physical_channel *pchan)
+ {
+ 	if (pchan)
+ 		kref_put(&pchan->refcount, hab_pchan_free);
++	else
++		pr_err("failed to find pchan in put\n");
+ }
+diff --git a/drivers/soc/qcom/hab/hab_qvm.h b/drivers/soc/qcom/hab/hab_qvm.h
+index b483f4c..7134369 100644
+--- a/drivers/soc/qcom/hab/hab_qvm.h
++++ b/drivers/soc/qcom/hab/hab_qvm.h
+@@ -1,4 +1,4 @@
+-/* Copyright (c) 2016-2017, The Linux Foundation. All rights reserved.
++/* Copyright (c) 2016-2018, The Linux Foundation. All rights reserved.
+  *
+  * This program is free software; you can redistribute it and/or modify
+  * it under the terms of the GNU General Public License version 2 and
+diff --git a/drivers/soc/qcom/hab/hab_vchan.c b/drivers/soc/qcom/hab/hab_vchan.c
+index 91ae173..99cd3ad 100644
+--- a/drivers/soc/qcom/hab/hab_vchan.c
++++ b/drivers/soc/qcom/hab/hab_vchan.c
+@@ -28,7 +28,8 @@ hab_vchan_alloc(struct uhab_context *ctx, struct physical_channel *pchan)
+ 	/* This should be the first thing we do in this function */
+ 	idr_preload(GFP_KERNEL);
+ 	spin_lock_bh(&pchan->vid_lock);
+-	id = idr_alloc(&pchan->vchan_idr, vchan, 1, 256, GFP_NOWAIT);
++	id = idr_alloc(&pchan->vchan_idr, vchan, 1,
++		(HAB_VCID_ID_MASK >> HAB_VCID_ID_SHIFT) + 1, GFP_NOWAIT);
+ 	spin_unlock_bh(&pchan->vid_lock);
+ 	idr_preload_end();
+ 
+@@ -36,8 +37,9 @@ hab_vchan_alloc(struct uhab_context *ctx, struct physical_channel *pchan)
+ 		kfree(vchan);
+ 		return NULL;
+ 	}
++#ifndef __INTEGRITY
+ 	mb(); /* id must be generated done before pchan_get */
+-
++#endif
+ 	hab_pchan_get(pchan);
+ 	vchan->pchan = pchan;
+ 	write_lock(&pchan->vchans_lock);
+@@ -187,6 +189,7 @@ int hab_vchan_find_domid(struct virtual_channel *vchan)
+ 	return vchan ? vchan->pchan->dom_id : -1;
+ }
+ 
++#if defined(__linux__)
+ static void
+ hab_vchan_free_deferred(struct work_struct *work)
+ {
+@@ -205,9 +208,31 @@ hab_vchan_schedule_free(struct kref *ref)
+ 	INIT_WORK(&vchan->work, hab_vchan_free_deferred);
+ 	schedule_work(&vchan->work);
+ }
++#else
++static void
++hab_vchan_schedule_free(struct kref *ref)
++{
++	hab_vchan_free(ref);
++}
++#endif
+ 
+ void hab_vchan_put(struct virtual_channel *vchan)
+ {
+ 	if (vchan)
+ 		kref_put(&vchan->refcount, hab_vchan_schedule_free);
+ }
++
++int hab_vchan_query(struct uhab_context *ctx, int32_t vcid, uint64_t *ids,
++				   char *names, size_t name_size, uint32_t flags)
++{
++	struct virtual_channel *vchan = hab_get_vchan_fromvcid(vcid, ctx);
++	if (!vchan || vchan->otherend_closed) {
++		return -ENODEV;
++	}
++
++	*ids = vchan->pchan->vmid_local | ((uint64_t)vchan->pchan->vmid_remote) << 32;
++	names[0] = 0;
++	names[name_size/2] = 0;
++
++	return 0;
++}
+diff --git a/drivers/soc/qcom/hab/khab.c b/drivers/soc/qcom/hab/khab.c
+index 05e6aa2..e3f1580 100644
+--- a/drivers/soc/qcom/hab/khab.c
++++ b/drivers/soc/qcom/hab/khab.c
+@@ -10,13 +10,13 @@
+  * GNU General Public License for more details.
+  *
+  */
+-#include <linux/module.h>
+ #include "hab.h"
++#include <linux/module.h>
+ 
+ int32_t habmm_socket_open(int32_t *handle, uint32_t mm_ip_id,
+ 		uint32_t timeout, uint32_t flags)
+ {
+-	return hab_vchan_open(hab_driver.kctx, mm_ip_id, handle, flags);
++	return hab_vchan_open(hab_driver.kctx, mm_ip_id, handle, timeout, flags);
+ }
+ EXPORT_SYMBOL(habmm_socket_open);
+ 
+@@ -51,22 +51,17 @@ int32_t habmm_socket_recv(int32_t handle, void *dst_buff, uint32_t *size_bytes,
+ 	if (!size_bytes || !dst_buff)
+ 		return -EINVAL;
+ 
+-	msg = hab_vchan_recv(hab_driver.kctx, handle, flags);
+-
+-	if (IS_ERR(msg)) {
+-		*size_bytes = 0;
+-		return PTR_ERR(msg);
+-	}
++	ret = hab_vchan_recv(hab_driver.kctx, &msg, handle, size_bytes, flags);
+ 
+-	if (*size_bytes < msg->sizebytes) {
+-		*size_bytes = 0;
+-		ret = -EINVAL;
+-	} else {
++	if (ret == 0 && msg)
+ 		memcpy(dst_buff, msg->data, msg->sizebytes);
+-		*size_bytes = msg->sizebytes;
+-	}
++	else if (ret && msg)
++		pr_warn("vcid %X recv failed %d but msg is still received %zd bytes\n",
++				handle, ret, msg->sizebytes);
++
++	if (msg)
++		hab_msg_free(msg);
+ 
+-	hab_msg_free(msg);
+ 	return ret;
+ }
+ EXPORT_SYMBOL(habmm_socket_recv);
+@@ -138,3 +133,23 @@ int32_t habmm_unimport(int32_t handle,
+ 	return hab_mem_unimport(hab_driver.kctx, &param, 1);
+ }
+ EXPORT_SYMBOL(habmm_unimport);
++
++int32_t habmm_socket_query(int32_t handle,
++		struct hab_socket_info *info,
++		uint32_t flags)
++{
++	int ret;
++	uint64_t ids;
++	char nm[sizeof(info->vmname_remote) + sizeof(info->vmname_local)];
++
++	ret = hab_vchan_query(hab_driver.kctx, handle, &ids, nm, sizeof(nm), 1);
++	if (!ret) {
++		info->vmid_local = ids & 0xFFFFFFFF;
++		info->vmid_remote = (ids & 0xFFFFFFFF00000000UL) > 32;
++
++		strlcpy(info->vmname_local, nm, sizeof(info->vmname_local));
++		strlcpy(info->vmname_remote, &nm[sizeof(info->vmname_local)], sizeof(info->vmname_remote));
++	}
++	return ret;
++}
++EXPORT_SYMBOL(habmm_socket_query);
+diff --git a/drivers/soc/qcom/hab/qvm_comm.c b/drivers/soc/qcom/hab/qvm_comm.c
+index 41e34be..a3e51be 100644
+--- a/drivers/soc/qcom/hab/qvm_comm.c
++++ b/drivers/soc/qcom/hab/qvm_comm.c
+@@ -1,4 +1,4 @@
+-/* Copyright (c) 2016-2017, The Linux Foundation. All rights reserved.
++/* Copyright (c) 2016-2018, The Linux Foundation. All rights reserved.
+  *
+  * This program is free software; you can redistribute it and/or modify
+  * it under the terms of the GNU General Public License version 2 and
+diff --git a/include/linux/habmm.h b/include/linux/habmm.h
+index 4d3a81f..e9afa30 100644
+--- a/include/linux/habmm.h
++++ b/include/linux/habmm.h
+@@ -10,29 +10,332 @@
+  * GNU General Public License for more details.
+  *
+  */
+-#include <uapi/linux/habmm.h>
+ 
+-#ifndef _HABMM_H
+-#define _HABMM_H
++#ifndef HABMM_H
++#define HABMM_H
++
++#if defined(__linux__)
++#include "linux/habmmid.h"
++#else
++#include "habmmid.h"
++#endif
++
++#define HAB_API_VER_DEF(_MAJOR_, _MINOR_)	((_MAJOR_&0xFF)<<16 | (_MINOR_&0xFFF))
++#define HAB_API_VER				HAB_API_VER_DEF(1,0)
++
++#if defined(__QNXNTO__) || defined(WIN32)
++#include <stdint.h>
++typedef unsigned long __u64;
++typedef unsigned int __u32;
++typedef int __s32;
++#elif defined(__INTEGRITY)
++#include <sys/types.h>
++#else
++#include <linux/types.h>
++#endif
++
++/* habmm_socket_open
++ *
++ * Description:
++ *
++ * Establish a communication channel between Virtual Machines. Blocks
++ * until the connection is established between sender and receiver.
++ * Client can call this APImultiple times with the same name to connect
++ * to the same communication channel, the function returns a different context
++ * for every open for proper resource allocation and client identification.
++ *
++ * Params:
++ * out handle - An opaque handle associated with a successful virtual channel
++ * creation in MM_ID - multimedia ID used to allocate the physical channels to
++ * service all the virtual channels created through this open
++ * in timeout - timeout value specified by the client to avoid forever block
++ * in flags - future extension
++ *
++ * Return:
++ * status (success/failure/timeout)
++ *
++ */
++
++/* single FE-BE connection multi-to-multi point to point matching (default) */
++#define HABMM_SOCKET_OPEN_FLAGS_SINGLE_BE_SINGLE_FE        0x00000000
++/* one BE for one domU */
++#define HABMM_SOCKET_OPEN_FLAGS_SINGLE_BE_SINGLE_DOMU      0x00000001
++/* one BE for all the domUs */
++#define HABMM_SOCKET_OPEN_FLAGS_SINGLE_BE_MULTI_DOMUS      0x00000002
+ 
+ int32_t habmm_socket_open(int32_t *handle, uint32_t mm_ip_id,
+-			  uint32_t timeout, uint32_t flags);
++		uint32_t timeout, uint32_t flags);
++
++/* habmm_socket_close
++ *
++ * Description:
++ *
++ * Tear down the virtual channel that was established through habmm_socket_open
++ * and release all resources associated with it.
++ *
++ * Params:
++ *
++ * in handle - handle to the virtual channel created by habmm_socket_open
++ *
++ * Return:
++ * status - (success/failure)
++ *
++ *
++ */
++
+ int32_t habmm_socket_close(int32_t handle);
++
++
++/* habmm_socket_send
++ *
++ * Description:
++ *
++ * Send data over the virtual channel
++ *
++ * Params:
++ *
++ * in handle - handle created by habmm_socket_open
++ * in src_buff - data to be send across the virtual channel
++ * inout size_bytes - size of the data to be send. Either the whole packet is
++ *                    sent or not
++ * in flags - future extension
++ *
++ * Return:
++ * status (success/fail/disconnected)
++ *
++ */
++
++/* Non-blocking mode: function will return immediately with HAB_AGAIN
++ * if the send operation cannot be completed without blocking.
++ */
++#define HABMM_SOCKET_SEND_FLAGS_NON_BLOCKING 0x00000001
++
++/* Collect cross-VM stats: client provides stat-buffer large enough to allow 2
++   sets of a 2-uint64_t pair to collect seconds and nano-seconds at the
++   beginning of the stat-buffer. Stats are collected when the stat-buffer leaves
++   VM1, then enters VM2
++ */
++#define HABMM_SOCKET_SEND_FLAGS_XING_VM_STAT 0x00000002
++
++struct habmm_xing_vm_stat {
++	uint64_t tx_sec;
++	uint64_t tx_usec;
++	uint64_t rx_sec;
++	uint64_t rx_usec;
++};
++
+ int32_t habmm_socket_send(int32_t handle, void *src_buff, uint32_t size_bytes,
+-			  uint32_t flags);
++		uint32_t flags);
++
++
++/* habmm_socket_recv
++ *
++ * Description:
++ *
++ * Receive data over the virtual channel created by habmm_socket_open.
++ * Blocking until actual data is received or timeout value expires
++ *
++ * Params:
++ *
++ * in handle - communication channel created by habmm_socket_open
++ * inout dst_buff - buffer pointer to store received data
++ * inout size_bytes - size of the dst_buff. returned value shows the actual
++ *                    bytes received.
++ * in timeout - timeout value specified by the client to avoid forever block
++ * in flags - future extension
++ *
++ *
++ * Return:
++ * status (success/failure/timeout/disconnected)
++ *
++ */
++
++/* Non-blocking mode: function will return immediately if there is no data
++ * available.  Supported only for kernel clients.
++ */
++#define HABMM_SOCKET_RECV_FLAGS_NON_BLOCKING 0x00000001
++
+ int32_t habmm_socket_recv(int32_t handle, void *dst_buff, uint32_t *size_bytes,
+-			  uint32_t timeout, uint32_t flags);
++		uint32_t timeout, uint32_t flags);
++
++/* habmm_socket_sendto
++ *
++ * Description:
++ *
++ * This is for backend only. Send data over the virtual channel to remote
++ * frontend virtual channel for multi-FEs-to-single-BE model when
++ * the BE virtual channel is created using
++ * HABMM_SOCKET_OPEN_FLAGS_SINGLE_BE_SINGLE_DOMU or
++ * HABMM_SOCKET_OPEN_FLAGS_SINGLE_BE_MULTI_DOMUS
++ *
++ * Params:
++ *
++ * in handle - handle created by habmm_socket_open
++ * in src_buff - data to be send across the virtual channel
++ * inout size_bytes - size of the data to be send. The packet is fully sent on
++ *                    success,or not sent at all upon any failure
++ * in remote_handle - the destination of this send using remote FE's virtual
++ *                    channel handle
++ * in flags - future extension
++ *
++ * Return:
++ * status (success/fail/disconnected)
++ */
+ int32_t habmm_socket_sendto(int32_t handle, void *src_buff, uint32_t size_bytes,
+-			    int32_t remote_handle, uint32_t flags);
++		int32_t remote_handle, uint32_t flags);
++
++
++/* habmm_socket_recvfrom
++ *
++ * Description:
++ *
++ * Receive data over the virtual channel created by habmm_socket_open.
++ * Returned is the remote FE's virtual channel handle to be used for sendto.
++ * Blocking until actual data is received or timeout value expires. This is for
++ * BE running in multi-FEs-to-single-BE model when the BE virtual channel is
++ * created using HABMM_SOCKET_OPEN_FLAGS_SINGLE_BE_SINGLE_DOMU or
++ * HABMM_SOCKET_OPEN_FLAGS_SINGLE_BE_MULTI_DOMUS.
++ *
++ * Params:
++ *
++ * in handle - communication channel created by habmm_socket_open
++ * inout dst_buff - buffer pointer to store received data
++ * inout size_bytes - size of the dst_buff. returned value shows the actual
++ *                    bytes received.
++ * in timeout - timeout value specified by the client to avoid forever block
++ * in remote_handle - the FE who sent this message through the
++ *                    connected virtual channel to BE.
++ * in flags - future extension
++ *
++ * Return:
++ * status (success/failure/timeout/disconnected)
++ *
++ */
+ int32_t habmm_socket_recvfrom(int32_t handle, void *dst_buff,
+-			      uint32_t *size_bytes, uint32_t timeout,
+-			      int32_t *remote_handle, uint32_t flags);
++	uint32_t *size_bytes, uint32_t timeout,
++	int32_t *remote_handle, uint32_t flags);
++
++/* exporting memory type DMA : This is platform dependent for user mode. If it
++ * does exist, HAB needs to use DMA method to retrieve the memory for exporting.
++ * If it does not exist, this flag is ignored.
++ */
++#define HABMM_EXP_MEM_TYPE_DMA 0x00000001
++
++#define HAB_MAX_EXPORT_SIZE 0x8000000
++
++/*
++ * Description:
++ *
++ * Prepare the sharing of the buffer on the exporter side. The returned
++ * reference ID needs to be sent to importer separately.
++ * During sending the HAB will attach the actual exporting buffer information.
++ * The exporting is per process space.
++ *
++ * Params:
++ *
++ * in handle - communication channel created by habmm_socket_open
++ * in buff_to_share - buffer to be exported
++ * in size_bytes - size of the exporting buffer in bytes
++ * out export_id - to be returned by this call upon success
++ * in flags - future extension
++ *
++ * Return:
++ * status (success/failure)
++ *
++ */
+ int32_t habmm_export(int32_t handle, void *buff_to_share, uint32_t size_bytes,
+-		     uint32_t *export_id, uint32_t flags);
++		uint32_t *export_id, uint32_t flags);
++
++/*
++ * Description:
++ *
++ * Free any allocated resource associated with this export IDin on local side.
++ * Params:
++ *
++ * in handle - communication channel created by habmm_socket_open
++ * in export_id - all resource allocated with export_id are to be freed
++ * in flags - future extension
++ *
++ * Return:
++ * status (success/failure)
++ *
++ */
+ int32_t habmm_unexport(int32_t handle, uint32_t export_id, uint32_t flags);
++
++/*
++ * Description:
++ *
++ * Import the exporter's shared reference ID.
++ * The importing is per process space.
++ *
++ * Params:
++ *
++ * in handle - communication channel created by habmm_socket_open
++ * out buff_shared - buffer to be imported. returned upon success
++ * in size_bytes - size of the imported buffer in bytes. It should match the
++ *                 original exported buffer size
++ * in export_id - received when exporter sent its exporting ID through
++ *                habmm_socket_send() previously
++ * in flags - future extension
++ *
++ * Return:
++ * status (success/failure)
++ *
++ */
++
++/* Non-blocking mode: function will return immediately if there is no data
++ * available.  Supported only for kernel clients.
++ */
++#define HABMM_IMPORT_FLAGS_CACHED 0x00000001
++
+ int32_t habmm_import(int32_t handle, void **buff_shared, uint32_t size_bytes,
+-		     uint32_t export_id, uint32_t flags);
++		uint32_t export_id, uint32_t flags);
++
++/*
++ * Description:
++ *
++ * Release any resource associated with the export ID on the importer side.
++ *
++ * Params:
++ *
++ * in handle - communication channel created by habmm_socket_open
++ * in export_id - received when exporter sent its exporting ID through
++ *                habmm_socket_send() previously
++ * in buff_shared - received from habmm_import() together with export_id
++ * in flags - future extension
++ *
++ * Return:
++ * status (success/failure)
++ *
++ */
+ int32_t habmm_unimport(int32_t handle, uint32_t export_id, void *buff_shared,
+-		       uint32_t flags);
++		uint32_t flags);
+ 
+-#endif
++/*
++ * Description:
++ *
++ * Query various information of the opened hab socket.
++ *
++ * Params:
++ *
++ * in handle - communication channel created by habmm_socket_open
++ * in habmm_socket_info - retrieve socket information regarding local and remote
++ *                        VMs
++ * in flags - future extension
++ *
++ * Return:
++ * status (success/failure)
++ *
++ */
++
++struct hab_socket_info {
++	int32_t vmid_remote; /* habmm's vmid */
++	int32_t vmid_local;
++	char    vmname_remote[12]; /* name from hypervisor framework if available */
++	char    vmname_local[12];
++};
++
++int32_t habmm_socket_query(int32_t handle, struct hab_socket_info *info,
++		uint32_t flags);
++
++#endif /* HABMM_H */
+diff --git a/include/uapi/linux/Kbuild b/include/uapi/linux/Kbuild
+index a9a804b..2604d3f 100644
+--- a/include/uapi/linux/Kbuild
++++ b/include/uapi/linux/Kbuild
+@@ -529,4 +529,5 @@ header-y += ipa_qmi_service_v01.h
+ header-y += rmnet_ipa_fd_ioctl.h
+ header-y += msm_ipa.h
+ header-y += smcinvoke.h
+-header-y += habmm.h
++header-y += habmmid.h
++header-y += hab_ioctl.h
+diff --git a/include/uapi/linux/hab_ioctl.h b/include/uapi/linux/hab_ioctl.h
+new file mode 100644
+index 0000000..2f632c6
+--- /dev/null
++++ b/include/uapi/linux/hab_ioctl.h
+@@ -0,0 +1,116 @@
++#ifndef _HAB_IOCTL_H
++#define _HAB_IOCTL_H
++
++
++struct hab_send {
++	__u64 data;
++	__s32 vcid;
++	__u32 sizebytes;
++	__u32 flags;
++};
++
++struct hab_recv {
++	__u64 data;
++	__s32 vcid;
++	__u32 sizebytes;
++	__u32 flags;
++};
++
++struct hab_open {
++	__s32 vcid;
++	__u32 mmid;
++	__u32 timeout;
++	__u32 flags;
++};
++
++struct hab_close {
++	__s32 vcid;
++	__u32 flags;
++};
++
++struct hab_export {
++	__u64 buffer;
++	__s32 vcid;
++	__u32 sizebytes;
++	__u32 exportid;
++	__u32 flags;
++};
++
++struct hab_import {
++	__u64 index;
++	__u64 kva;
++	__s32 vcid;
++	__u32 sizebytes;
++	__u32 exportid;
++	__u32 flags;
++};
++
++struct hab_unexport {
++	__s32 vcid;
++	__u32 exportid;
++	__u32 flags;
++};
++
++
++struct hab_unimport {
++	__s32 vcid;
++	__u32 exportid;
++	__u64 kva;
++	__u32 flags;
++};
++
++struct hab_info {
++	__s32 vcid;
++	__u64 ids; /* high part remote; low part local */
++	__u64 names;
++	__u32 namesize; /* single name length */
++	__u32 flags;
++};
++
++#define HAB_IOC_TYPE 0x0A
++#define HAB_MAX_MSG_SIZEBYTES 0x1000
++
++#if defined(__linux__)
++#define IOCTL_HAB_SEND \
++	_IOW(HAB_IOC_TYPE, 0x2, struct hab_send)
++
++#define IOCTL_HAB_RECV \
++	_IOWR(HAB_IOC_TYPE, 0x3, struct hab_recv)
++
++#define IOCTL_HAB_VC_OPEN \
++	_IOWR(HAB_IOC_TYPE, 0x4, struct hab_open)
++
++#define IOCTL_HAB_VC_CLOSE \
++	_IOW(HAB_IOC_TYPE, 0x5, struct hab_close)
++
++#define IOCTL_HAB_VC_EXPORT \
++	_IOWR(HAB_IOC_TYPE, 0x6, struct hab_export)
++
++#define IOCTL_HAB_VC_IMPORT \
++	_IOWR(HAB_IOC_TYPE, 0x7, struct hab_import)
++
++#define IOCTL_HAB_VC_UNEXPORT \
++	_IOW(HAB_IOC_TYPE, 0x8, struct hab_unexport)
++
++#define IOCTL_HAB_VC_UNIMPORT \
++	_IOW(HAB_IOC_TYPE, 0x9, struct hab_unimport)
++
++#define IOCTL_HAB_VC_QUERY \
++	_IOWR(HAB_IOC_TYPE, 0xA, struct hab_info)
++
++#elif defined(__QNXNTO__) || defined(__INTEGRITY)
++#define _IOMGR_QC_HAB (_IOMGR_PRIVATE_BASE+0x0000)
++#define HAB_LDD_CTL_CODE(key)                     (key)
++
++#define IOCTL_HAB_VC_OPEN                    HAB_LDD_CTL_CODE(0x0900)
++#define IOCTL_HAB_VC_CLOSE                   HAB_LDD_CTL_CODE(0x0910)
++#define IOCTL_HAB_SEND                       HAB_LDD_CTL_CODE(0x0920)
++#define IOCTL_HAB_RECV                       HAB_LDD_CTL_CODE(0x0921)
++#define IOCTL_HAB_VC_EXPORT                  HAB_LDD_CTL_CODE(0x0923)
++#define IOCTL_HAB_VC_IMPORT                  HAB_LDD_CTL_CODE(0x0924)
++#define IOCTL_HAB_VC_UNEXPORT                HAB_LDD_CTL_CODE(0x0925)
++#define IOCTL_HAB_VC_UNIMPORT                HAB_LDD_CTL_CODE(0x0926)
++#define IOCTL_HAB_VC_QUERY                   HAB_LDD_CTL_CODE(0x0927)
++#endif
++
++#endif /* _HAB_IOCTL_H */
+diff --git a/include/uapi/linux/habmm.h b/include/uapi/linux/habmm.h
+deleted file mode 100644
+index 59b603a0..0000000
+--- a/include/uapi/linux/habmm.h
++++ /dev/null
+@@ -1,158 +0,0 @@
+-#ifndef HABMM_H
+-#define HABMM_H
+-
+-#include <linux/types.h>
+-
+-struct hab_send {
+-	__u64 data;
+-	__s32 vcid;
+-	__u32 sizebytes;
+-	__u32 flags;
+-};
+-
+-struct hab_recv {
+-	__u64 data;
+-	__s32 vcid;
+-	__u32 sizebytes;
+-	__u32 flags;
+-};
+-
+-struct hab_open {
+-	__s32 vcid;
+-	__u32 mmid;
+-	__u32 timeout;
+-	__u32 flags;
+-};
+-
+-struct hab_close {
+-	__s32 vcid;
+-	__u32 flags;
+-};
+-
+-struct hab_export {
+-	__u64 buffer;
+-	__s32 vcid;
+-	__u32 sizebytes;
+-	__u32 exportid;
+-	__u32 flags;
+-};
+-
+-struct hab_import {
+-	__u64 index;
+-	__u64 kva;
+-	__s32 vcid;
+-	__u32 sizebytes;
+-	__u32 exportid;
+-	__u32 flags;
+-};
+-
+-struct hab_unexport {
+-	__s32 vcid;
+-	__u32 exportid;
+-	__u32 flags;
+-};
+-
+-struct hab_unimport {
+-	__s32 vcid;
+-	__u32 exportid;
+-	__u64 kva;
+-	__u32 flags;
+-};
+-
+-#define HAB_IOC_TYPE 0x0A
+-#define HAB_MAX_MSG_SIZEBYTES 0x1000
+-#define HAB_MAX_EXPORT_SIZE 0x8000000
+-
+-#define HAB_MMID_CREATE(major, minor) ((major&0xFFFF) | ((minor&0xFF)<<16))
+-
+-#define MM_AUD_START	100
+-#define MM_AUD_1	101
+-#define MM_AUD_2	102
+-#define MM_AUD_3	103
+-#define MM_AUD_4	104
+-#define MM_AUD_END	105
+-
+-#define MM_CAM_START	200
+-#define MM_CAM_1	201
+-#define MM_CAM_2	202
+-#define MM_CAM_END	203
+-
+-#define MM_DISP_START	300
+-#define MM_DISP_1	301
+-#define MM_DISP_2	302
+-#define MM_DISP_3	303
+-#define MM_DISP_4	304
+-#define MM_DISP_5	305
+-#define MM_DISP_END	306
+-
+-#define MM_GFX_START	400
+-#define MM_GFX		401
+-#define MM_GFX_END	402
+-
+-#define MM_VID_START	500
+-#define MM_VID		501
+-#define MM_VID_END	502
+-
+-#define MM_MISC_START	600
+-#define MM_MISC		601
+-#define MM_MISC_END	602
+-
+-#define MM_QCPE_START	700
+-#define MM_QCPE_VM1	701
+-#define MM_QCPE_VM2	702
+-#define MM_QCPE_VM3	703
+-#define MM_QCPE_VM4	704
+-#define MM_QCPE_END	705
+-
+-#define MM_CLK_START	800
+-#define MM_CLK_VM1	801
+-#define MM_CLK_VM2	802
+-#define MM_CLK_END	803
+-
+-#define MM_ID_MAX	804
+-
+-#define HABMM_SOCKET_OPEN_FLAGS_SINGLE_BE_SINGLE_FE        0x00000000
+-#define HABMM_SOCKET_OPEN_FLAGS_SINGLE_BE_SINGLE_DOMU      0x00000001
+-#define HABMM_SOCKET_OPEN_FLAGS_SINGLE_BE_MULTI_DOMUS      0x00000002
+-
+-#define HABMM_SOCKET_SEND_FLAGS_NON_BLOCKING 0x00000001
+-
+-/*
+- * Collect cross-VM stats: client provides stat-buffer large enough to allow 2
+- * ets of a 2-uint64_t pair to collect seconds and nano-seconds at the
+- * beginning of the stat-buffer. Stats are collected when the stat-buffer leaves
+- * VM1, then enters VM2
+- */
+-#define HABMM_SOCKET_SEND_FLAGS_XING_VM_STAT 0x00000002
+-
+-#define HABMM_SOCKET_RECV_FLAGS_NON_BLOCKING 0x00000001
+-
+-#define HABMM_EXP_MEM_TYPE_DMA 0x00000001
+-
+-#define HABMM_IMPORT_FLAGS_CACHED 0x00000001
+-
+-#define IOCTL_HAB_SEND \
+-	_IOW(HAB_IOC_TYPE, 0x2, struct hab_send)
+-
+-#define IOCTL_HAB_RECV \
+-	_IOWR(HAB_IOC_TYPE, 0x3, struct hab_recv)
+-
+-#define IOCTL_HAB_VC_OPEN \
+-	_IOWR(HAB_IOC_TYPE, 0x4, struct hab_open)
+-
+-#define IOCTL_HAB_VC_CLOSE \
+-	_IOW(HAB_IOC_TYPE, 0x5, struct hab_close)
+-
+-#define IOCTL_HAB_VC_EXPORT \
+-	_IOWR(HAB_IOC_TYPE, 0x6, struct hab_export)
+-
+-#define IOCTL_HAB_VC_IMPORT \
+-	_IOWR(HAB_IOC_TYPE, 0x7, struct hab_import)
+-
+-#define IOCTL_HAB_VC_UNEXPORT \
+-	_IOW(HAB_IOC_TYPE, 0x8, struct hab_unexport)
+-
+-#define IOCTL_HAB_VC_UNIMPORT \
+-	_IOW(HAB_IOC_TYPE, 0x9, struct hab_unimport)
+-
+-#endif /* HABMM_H */
+diff --git a/include/uapi/linux/habmmid.h b/include/uapi/linux/habmmid.h
+new file mode 100644
+index 0000000..4f79506
+--- /dev/null
++++ b/include/uapi/linux/habmmid.h
+@@ -0,0 +1,60 @@
++#ifndef HABMMID_H
++#define HABMMID_H
++
++#define HAB_MMID_CREATE(major, minor) ((major&0xFFFF) | ((minor&0xFF)<<16))
++
++#define MM_AUD_START	100
++#define MM_AUD_1	101
++#define MM_AUD_2	102
++#define MM_AUD_3	103
++#define MM_AUD_4	104
++#define MM_AUD_END	105
++
++#define MM_CAM_START	200
++#define MM_CAM_1		201
++#define MM_CAM_2        202
++#define MM_CAM_END	    203
++
++#define MM_DISP_START	300
++#define MM_DISP_1	301
++#define MM_DISP_2	302
++#define MM_DISP_3	303
++#define MM_DISP_4	304
++#define MM_DISP_5	305
++#define MM_DISP_END	306
++
++#define MM_GFX_START	400
++#define MM_GFX		401
++#define MM_GFX_END	402
++
++#define MM_VID_START	500
++#define MM_VID		501
++#define MM_VID_END	502
++
++#define MM_MISC_START	600
++#define MM_MISC		601
++#define MM_MISC_END	602
++
++#define MM_QCPE_START	700
++#define MM_QCPE_VM1	701
++#define MM_QCPE_VM2	702
++#define MM_QCPE_VM3	703
++#define MM_QCPE_VM4	704
++#define MM_QCPE_END	705
++
++#define	MM_CLK_START	800
++#define	MM_CLK_VM1 801
++#define	MM_CLK_VM2 802
++#define	MM_CLK_END 803
++
++#define	MM_FDE_START  900
++#define	MM_FDE_1 901
++#define	MM_FDE_END 902
++
++#define	MM_BUFFERQ_START  1000
++#define	MM_BUFFERQ_1 1001
++#define	MM_BUFFERQ_END 1002
++
++#define MM_ID_MAX	1003
++
++#endif /* HABMMID_H */
+-- 
+1.9.1
+

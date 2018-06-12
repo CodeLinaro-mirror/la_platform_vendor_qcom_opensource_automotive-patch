@@ -1,0 +1,47 @@
+From baf468daf50aa5a4346b2550e34a8b0dfe5399c0 Mon Sep 17 00:00:00 2001
+From: Baji Patthan <c_bpatth@codeaurora.org>
+Date: Wed, 23 May 2018 13:49:34 -0700
+Subject: [PATCH] system: ext4_utils changes for ext4 file system
+
+Change-Id: Ie69ef0db2b7b4651e544ac8dc1bf6712e690d0ee
+Signed-off-by: Baji Patthan <c_bpatth@codeaurora.org>
+---
+ ext4_utils/ext4_crypt_init_extensions.cpp                  | 10 ++++++++++
+ ext4_utils/include/ext4_utils/ext4_crypt_init_extensions.h |  1 +
+ 2 files changed, 11 insertions(+)
+
+diff --git a/ext4_utils/ext4_crypt_init_extensions.cpp b/ext4_utils/ext4_crypt_init_extensions.cpp
+index 35a1c21..6e59888 100644
+--- a/ext4_utils/ext4_crypt_init_extensions.cpp
++++ b/ext4_utils/ext4_crypt_init_extensions.cpp
+@@ -58,6 +58,16 @@ int e4crypt_install_keyring()
+     return 0;
+ }
+
++int e4crypt_do_init_user0()
++{
++    const char* argv[] = { "/system/bin/vdc", "--wait", "cryptfs", "init_user0" };
++    int rc = android_fork_execvp_ext(arraysize(argv), (char**) argv, NULL, false,
++                                     LOG_KLOG, false, NULL, NULL, 0);
++    LOG(INFO) << "init_user0 result: " << rc;
++    return rc;
++}
++
++
+ int e4crypt_set_directory_policy(const char* dir)
+ {
+     if (!dir || strncmp(dir, "/data/", 6)) {
+diff --git a/ext4_utils/include/ext4_utils/ext4_crypt_init_extensions.h b/ext4_utils/include/ext4_utils/ext4_crypt_init_extensions.h
+index f14d4a9..e208b45 100644
+--- a/ext4_utils/include/ext4_utils/ext4_crypt_init_extensions.h
++++ b/ext4_utils/include/ext4_utils/ext4_crypt_init_extensions.h
+@@ -27,6 +27,7 @@ __BEGIN_DECLS
+ // They will not operate properly outside of init
+ int e4crypt_install_keyring();
+ int e4crypt_set_directory_policy(const char* path);
++int e4crypt_do_init_user0();
+
+ __END_DECLS
+
+--
+1.9.1

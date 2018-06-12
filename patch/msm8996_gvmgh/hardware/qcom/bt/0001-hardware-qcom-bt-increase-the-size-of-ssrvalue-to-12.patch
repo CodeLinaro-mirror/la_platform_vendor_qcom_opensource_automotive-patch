@@ -1,0 +1,26 @@
+From d112a799029f0cf343fd88a494d1ec15f9fb71fe Mon Sep 17 00:00:00 2001
+From: Baji Patthan <c_bpatth@codeaurora.org>
+Date: Thu, 17 May 2018 17:55:00 -0700
+Subject: [PATCH] hardware:qcom:bt: increase the size of ssrvalue to 128
+
+Change-Id: I5b7c2ff2d2b3a428667a05a487a2b3e29f09978b
+Signed-off-by: Baji Patthan <c_bpatth@codeaurora.org>
+---
+ libbt-vendor/src/hci_smd.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/libbt-vendor/src/hci_smd.c b/libbt-vendor/src/hci_smd.c
+index 7e5b16d..8acf500 100644
+--- a/libbt-vendor/src/hci_smd.c
++++ b/libbt-vendor/src/hci_smd.c
+@@ -58,7 +58,7 @@ int bt_hci_init_transport_id (int chId )
+   struct termios   term;
+   int fd = -1;
+   int retry = 0;
+-  char ssrvalue[92]= {'\0'};
++  char ssrvalue[128]= {'\0'};
+
+   ssrvalue[0] = '0';
+   if(chId >= 2 || chId <0)
+--
+1.9.1
