@@ -1,0 +1,140 @@
+From 2ff55a0b744940a6dd2abb3bb84f0a172f3d6e3b Mon Sep 17 00:00:00 2001
+From: Frank Liu <qiliu@codeaurora.org>
+Date: Tue, 13 Mar 2018 18:51:45 +0800
+Subject: [PATCH] qcacmn: Fix snoc pcie error when run wlan wow
+
+Host driver can't access the pcie bus after pcie bus is suspended,
+otherwise will cause snoc error.
+
+The fix is to wait PCIE bus operation done and stop the hif sleep
+timer in hif_pci_bus_suspend, not in hif_pci_bus_suspend_noirq.
+
+Change-Id: I03d7b953ac2c0ff80a92cdebcb1d84718cda59be
+CRs-Fixed: 2204757
+---
+ hif/src/pcie/if_pci.c | 86 +++++++++++++++++++++++++++++++++++++++++++++------
+ 1 file changed, 77 insertions(+), 9 deletions(-)
+
+diff --git a/hif/src/pcie/if_pci.c b/hif/src/pcie/if_pci.c
+index 55b7f1b..e6e6d6f 100644
+--- a/hif/src/pcie/if_pci.c
++++ b/hif/src/pcie/if_pci.c
+@@ -2731,6 +2731,59 @@ static int hif_mark_wake_irq_wakeable(struct hif_softc *scn)
+ 	return 0;
+ }
+ 
++static void hif_pci_disable_interrupt(struct hif_softc *scn)
++{
++	uint32_t target_type = scn->target_info.target_type;
++
++	/* Disable PCIe interrupts */
++	if ((target_type == TARGET_TYPE_IPQ4019) ||
++	    (target_type == TARGET_TYPE_AR900B)  ||
++	    (target_type == TARGET_TYPE_QCA9984) ||
++	    (target_type == TARGET_TYPE_AR9888) ||
++	    (target_type == TARGET_TYPE_QCA9888) ||
++	    (target_type == TARGET_TYPE_AR6320V1) ||
++	    (target_type == TARGET_TYPE_AR6320V2) ||
++	    (target_type == TARGET_TYPE_AR6320V3)) {
++		hif_write32_mb(scn->mem + (SOC_CORE_BASE_ADDRESS |
++					   PCIE_INTR_ENABLE_ADDRESS),
++			       0);
++		hif_write32_mb(scn->mem +
++			       (SOC_CORE_BASE_ADDRESS | PCIE_INTR_CLR_ADDRESS),
++			       PCIE_INTR_FIRMWARE_MASK | PCIE_INTR_CE_MASK_ALL);
++		/*
++		 * This extra read transaction is required to flush the posted
++		 * write buffer
++		 */
++		hif_read32_mb(scn->mem + (SOC_CORE_BASE_ADDRESS |
++					  PCIE_INTR_ENABLE_ADDRESS));
++	}
++}
++
++static void hif_pci_enable_interrupt(struct hif_softc *scn)
++{
++	uint32_t target_type = scn->target_info.target_type;
++
++	/* Enable Legacy PCI line interrupts */
++	if ((target_type == TARGET_TYPE_IPQ4019) ||
++	    (target_type == TARGET_TYPE_AR900B)  ||
++	    (target_type == TARGET_TYPE_QCA9984) ||
++	    (target_type == TARGET_TYPE_AR9888) ||
++	    (target_type == TARGET_TYPE_QCA9888) ||
++	    (target_type == TARGET_TYPE_AR6320V1) ||
++	    (target_type == TARGET_TYPE_AR6320V2) ||
++	    (target_type == TARGET_TYPE_AR6320V3)) {
++		hif_write32_mb(scn->mem + (SOC_CORE_BASE_ADDRESS |
++					   PCIE_INTR_ENABLE_ADDRESS),
++			       PCIE_INTR_FIRMWARE_MASK | PCIE_INTR_CE_MASK_ALL);
++		/*
++		 * This extra read transaction is required to flush the posted
++		 * write buffer
++		 */
++		hif_read32_mb(scn->mem + (SOC_CORE_BASE_ADDRESS |
++					  PCIE_INTR_ENABLE_ADDRESS));
++	}
++}
++
+ /**
+  * hif_pci_bus_suspend(): prepare hif for suspend
+  *
+@@ -2740,11 +2793,30 @@ static int hif_mark_wake_irq_wakeable(struct hif_softc *scn)
+  */
+ int hif_pci_bus_suspend(struct hif_softc *scn)
+ {
+-	if (hif_can_suspend_link(GET_HIF_OPAQUE_HDL(scn)))
+-		return 0;
++	int ret = 0;
++
++	hif_pci_disable_interrupt(scn);
++
++	if (hif_drain_tasklets(scn) != 0) {
++		ret = -EBUSY;
++		goto reenable_irq;
++	}
++
++	/* Stop the HIF Sleep Timer */
++	hif_cancel_deferred_target_sleep(scn);
+ 
+ 	/* pci link is staying up; enable wake irq */
+-	return hif_mark_wake_irq_wakeable(scn);
++	if (!hif_can_suspend_link(GET_HIF_OPAQUE_HDL(scn)))
++		ret = hif_mark_wake_irq_wakeable(scn);
++
++	if (ret)
++		goto reenable_irq;
++
++	return 0;
++
++reenable_irq:
++	hif_pci_enable_interrupt(scn);
++	return ret;
+ }
+ 
+ /**
+@@ -2814,6 +2886,8 @@ int hif_pci_bus_resume(struct hif_softc *scn)
+ 	if (ret)
+ 		return ret;
+ 
++	hif_pci_enable_interrupt(scn);
++
+ 	if (hif_can_suspend_link(GET_HIF_OPAQUE_HDL(scn)))
+ 		return 0;
+ 
+@@ -2832,12 +2906,6 @@ int hif_pci_bus_resume(struct hif_softc *scn)
+  */
+ int hif_pci_bus_suspend_noirq(struct hif_softc *scn)
+ {
+-	if (hif_drain_tasklets(scn) != 0)
+-		return -EBUSY;
+-
+-	/* Stop the HIF Sleep Timer */
+-	hif_cancel_deferred_target_sleep(scn);
+-
+ 	if (hif_can_suspend_link(GET_HIF_OPAQUE_HDL(scn)))
+ 		qdf_atomic_set(&scn->link_suspended, 1);
+ 
+-- 
+1.9.1
+
