@@ -1,0 +1,56 @@
+From 005c89247e3c136c680b4b26790f9a307c52910a Mon Sep 17 00:00:00 2001
+From: Yanfei Zhou <zyanfei@codeaurora.org>
+Date: Thu, 31 May 2018 10:01:05 +0800
+Subject: [PATCH] Bluetooth: AVRCP_CT: Add support to handle event UIDS_CHANGE
+
+Change-Id: Idc566fee8213522769db4283f760c6e23c1885d9
+Signed-off-by: Yanfei Zhou <zyanfei@codeaurora.org>
+---
+ .../android/bluetooth/BluetoothAvrcpController.java  | 20 ++++++++++++++++++++
+ .../android/bluetooth/IBluetoothAvrcpController.aidl |  1 +
+ 2 files changed, 21 insertions(+)
+
+diff --git a/core/java/android/bluetooth/BluetoothAvrcpController.java b/core/java/android/bluetooth/BluetoothAvrcpController.java
+index 7c6db19..a43cb65 100644
+--- a/core/java/android/bluetooth/BluetoothAvrcpController.java
++++ b/core/java/android/bluetooth/BluetoothAvrcpController.java
+@@ -325,6 +325,26 @@ public final class BluetoothAvrcpController implements BluetoothProfile {
+         return 0;
+     }
+ 
++    /**
++     * Informs AvrcpControllerService to start fetching Album Art.
++     * Fetching will start only after this api is called.
++     * input parameters are preferred values from app.
++     * if input parameters are null, 0, 0, 0: image in native encoding will be fetched.
++     */
++    public void startFetchingAlbumArt(String mimeType, int height, int width, long maxSize) {
++        if (DBG) Log.d(TAG, "startFetchingAlbumArt");
++        if (mService != null && isEnabled()) {
++            try {
++                mService.startFetchingAlbumArt(mimeType, height, width, maxSize);
++            } catch (RemoteException e) {
++                Log.e(TAG, "Error talking to BT service in startFetchingAlbumArt() " + e);
++                return;
++            }
++        }
++        if (mService == null) Log.w(TAG, "Proxy not attached to service");
++        return ;
++    }
++
+     private final ServiceConnection mConnection = new ServiceConnection() {
+         public void onServiceConnected(ComponentName className, IBinder service) {
+             if (DBG) Log.d(TAG, "Proxy object connected");
+diff --git a/core/java/android/bluetooth/IBluetoothAvrcpController.aidl b/core/java/android/bluetooth/IBluetoothAvrcpController.aidl
+index 63ec8b3..c020bb4 100644
+--- a/core/java/android/bluetooth/IBluetoothAvrcpController.aidl
++++ b/core/java/android/bluetooth/IBluetoothAvrcpController.aidl
+@@ -34,4 +34,5 @@ interface IBluetoothAvrcpController {
+     boolean setPlayerApplicationSetting(in BluetoothAvrcpPlayerSettings plAppSetting);
+     void sendGroupNavigationCmd(in BluetoothDevice device, int keyCode, int keyState);
+     int getSupportedFeatures(in BluetoothDevice device);
++    void startFetchingAlbumArt(String mimeType, int height, int width, long maxSize);
+ }
+-- 
+1.9.1
+

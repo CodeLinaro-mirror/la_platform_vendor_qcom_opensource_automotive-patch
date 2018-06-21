@@ -1,0 +1,68 @@
+From 2a1d7a86576b6fcdcb6c693fabcf6b118638714e Mon Sep 17 00:00:00 2001
+From: Yanfei Zhou <zyanfei@codeaurora.org>
+Date: Tue, 8 May 2018 14:23:21 +0800
+Subject: [PATCH] Bluetooth: AVRCP_Controller: Add API to retrieve supported
+ features for APPs
+
+Change-Id: I194d57cc138d970ac928a0d6ba374097d7015323
+Signed-off-by: Yanfei Zhou <zyanfei@codeaurora.org>
+---
+ .../bluetooth/BluetoothAvrcpController.java        | 24 ++++++++++++++++++++++
+ .../bluetooth/IBluetoothAvrcpController.aidl       |  1 +
+ 2 files changed, 25 insertions(+)
+
+diff --git a/core/java/android/bluetooth/BluetoothAvrcpController.java b/core/java/android/bluetooth/BluetoothAvrcpController.java
+index 399e9e5..7c6db19 100644
+--- a/core/java/android/bluetooth/BluetoothAvrcpController.java
++++ b/core/java/android/bluetooth/BluetoothAvrcpController.java
+@@ -94,6 +94,13 @@ public final class BluetoothAvrcpController implements BluetoothProfile {
+     public static final String ACTION_UIDS_EVENT =
+         "android.bluetooth.avrcp-controller.profile.action.UIDS_EVENT";
+ 
++    /* Remote supported Features */
++    public static final int BTRC_FEAT_NONE = 0x00;
++    public static final int BTRC_FEAT_METADATA = 0x01;
++    public static final int BTRC_FEAT_ABSOLUTE_VOLUME = 0x02;
++    public static final int BTRC_FEAT_BROWSE = 0x04;
++    public static final int BTRC_FEAT_COVER_ART = 0x08;
++
+     private Context mContext;
+     private ServiceListener mServiceListener;
+     private volatile IBluetoothAvrcpController mService;
+@@ -301,6 +308,23 @@ public final class BluetoothAvrcpController implements BluetoothProfile {
+         if (service == null) Log.w(TAG, "Proxy not attached to service");
+     }
+ 
++    /*
++     * Get Supported features for Remote.
++     */
++    public int getSupportedFeatures(BluetoothDevice device) {
++        Log.d(TAG, "getSupportedFeatures dev = " + device);
++        if (mService != null && isEnabled()) {
++            try {
++                return mService.getSupportedFeatures(device);
++            } catch (RemoteException e) {
++                Log.e(TAG, "Error talking to BT service in getSupportedFeatures()", e);
++                return 0;
++            }
++        }
++        if (mService == null) Log.w(TAG, "Proxy not attached to service");
++        return 0;
++    }
++
+     private final ServiceConnection mConnection = new ServiceConnection() {
+         public void onServiceConnected(ComponentName className, IBinder service) {
+             if (DBG) Log.d(TAG, "Proxy object connected");
+diff --git a/core/java/android/bluetooth/IBluetoothAvrcpController.aidl b/core/java/android/bluetooth/IBluetoothAvrcpController.aidl
+index cfa11ca..63ec8b3 100644
+--- a/core/java/android/bluetooth/IBluetoothAvrcpController.aidl
++++ b/core/java/android/bluetooth/IBluetoothAvrcpController.aidl
+@@ -33,4 +33,5 @@ interface IBluetoothAvrcpController {
+     BluetoothAvrcpPlayerSettings getPlayerSettings(in BluetoothDevice device);
+     boolean setPlayerApplicationSetting(in BluetoothAvrcpPlayerSettings plAppSetting);
+     void sendGroupNavigationCmd(in BluetoothDevice device, int keyCode, int keyState);
++    int getSupportedFeatures(in BluetoothDevice device);
+ }
+-- 
+1.9.1
+
