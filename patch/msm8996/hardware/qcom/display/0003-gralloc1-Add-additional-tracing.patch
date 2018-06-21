@@ -1,7 +1,7 @@
-From a2e5667f9d1196cab7bd7bed839855c93f7d3cf3 Mon Sep 17 00:00:00 2001
+From 1d94c16b1311ebaf70cec38b3439fdc7be820869 Mon Sep 17 00:00:00 2001
 From: Naseer Ahmed <naseer@codeaurora.org>
 Date: Thu, 11 May 2017 13:03:17 -0400
-Subject: [PATCH 2/3] gralloc1: Add additional tracing
+Subject: [PATCH] gralloc1: Add additional tracing
 
 CRs-Fixed: 2045975
 Change-Id: I61d6cd91ced127b4f3068a3f920ecefe7824931b
@@ -11,7 +11,7 @@ Change-Id: I61d6cd91ced127b4f3068a3f920ecefe7824931b
  2 files changed, 16 insertions(+)
 
 diff --git a/libgralloc1/gr_device_impl.cpp b/libgralloc1/gr_device_impl.cpp
-index 98ce595..b955e19 100644
+index 14c1d15..c9b3660 100644
 --- a/libgralloc1/gr_device_impl.cpp
 +++ b/libgralloc1/gr_device_impl.cpp
 @@ -27,7 +27,10 @@
@@ -25,15 +25,15 @@ index 98ce595..b955e19 100644
  #include <sync/sync.h>
  #include <algorithm>
  #include <sstream>
-@@ -420,6 +423,7 @@ gralloc1_error_t GrallocImpl::LockBuffer(gralloc1_device_t *device, buffer_handl
+@@ -436,6 +439,7 @@ gralloc1_error_t GrallocImpl::LockBuffer(gralloc1_device_t *device, buffer_handl
                                           gralloc1_consumer_usage_t cons_usage,
                                           const gralloc1_rect_t *region, void **out_data,
                                           int32_t acquire_fence) {
 +  ATRACE_CALL();
    gralloc1_error_t status = CheckDeviceAndHandle(device, buffer);
-   if (status != GRALLOC1_ERROR_NONE) {
-     CloseFdIfValid(acquire_fence);
-@@ -427,7 +431,9 @@ gralloc1_error_t GrallocImpl::LockBuffer(gralloc1_device_t *device, buffer_handl
+   if (status != GRALLOC1_ERROR_NONE || !out_data ||
+       !region) {  // currently we ignore the region/rect client wants to lock
+@@ -444,7 +448,9 @@ gralloc1_error_t GrallocImpl::LockBuffer(gralloc1_device_t *device, buffer_handl
    }
  
    if (acquire_fence > 0) {

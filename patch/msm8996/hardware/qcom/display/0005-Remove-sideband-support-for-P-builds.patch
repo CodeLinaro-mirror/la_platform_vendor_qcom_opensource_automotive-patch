@@ -1,0 +1,654 @@
+From d953703e84883dd990fd600593f5393f24a99d95 Mon Sep 17 00:00:00 2001
+From: Anthony Mah <amah@codeaurora.org>
+Date: Wed, 20 Jun 2018 22:34:57 -0700
+Subject: [PATCH] Remove sideband support for P builds
+
+This is essentially a revert of
+Iab141a8ef89a77b74dd255ef938167593afb445e, with customization
+ to work with P.
+
+Change-Id: Ie98a997ac77faa4aa7343f5be0cbb6ccb9adeae8
+Signed-off-by: Anthony Mah <amah@codeaurora.org>
+---
+ sdm/include/core/layer_buffer.h |   2 -
+ sdm/include/core/layer_stack.h  |   5 -
+ sdm/libs/hwc2/Android.mk        |   9 +-
+ sdm/libs/hwc2/hwc_display.cpp   |   8 +-
+ sdm/libs/hwc2/hwc_layers.cpp    |  28 +-----
+ sdm/libs/hwc2/hwc_layers.h      |   3 -
+ sdm/libs/hwc2/hwc_session.cpp   |  73 +--------------
+ sdm/libs/hwc2/hwc_session.h     |   4 -
+ sdm/libs/hwc2/hwc_sideband.cpp  | 197 ----------------------------------------
+ sdm/libs/hwc2/hwc_sideband.h    |  82 -----------------
+ 10 files changed, 10 insertions(+), 401 deletions(-)
+ delete mode 100644 sdm/libs/hwc2/hwc_sideband.cpp
+ delete mode 100644 sdm/libs/hwc2/hwc_sideband.h
+
+diff --git a/sdm/include/core/layer_buffer.h b/sdm/include/core/layer_buffer.h
+index f9bb8ed..3cc1a31 100644
+--- a/sdm/include/core/layer_buffer.h
++++ b/sdm/include/core/layer_buffer.h
+@@ -211,8 +211,6 @@ struct LayerBufferFlags {
+       uint32_t hdr : 1;             //!< This flag shall be set by the client to indicate that the
+                                     //!< the content is HDR.
+ 
+-      uint32_t sideband : 1;        //!< This flag shall be set by the client to indicate that the
+-                                    //!< the content is sideband.
+     };
+ 
+     uint32_t flags = 0;             //!< For initialization purpose only.
+diff --git a/sdm/include/core/layer_stack.h b/sdm/include/core/layer_stack.h
+index a84928a..b64e816 100644
+--- a/sdm/include/core/layer_stack.h
++++ b/sdm/include/core/layer_stack.h
+@@ -123,8 +123,6 @@ enum LayerComposition {
+                             //!< then this would be ignored.
+                             //!< Blit target layers shall be placed after GPUTarget in the layer
+                             //!< stack.
+-
+-  kCompositionSideband,     //!< Sideband layer
+ };
+ 
+ /*! @brief This structure defines rotation and flip values for a display layer.
+@@ -175,8 +173,6 @@ struct LayerFlags {
+       uint32_t single_buffer : 1;  //!< This flag shall be set by client to indicate that the layer
+                                    //!< uses only a single buffer that will not be swapped out
+ 
+-      uint32_t sideband : 1;  //!< This flag shall be set by client to indicate that this layer
+-                              //!< is a sideband layer
+     };
+ 
+     uint32_t flags = 0;       //!< For initialization purpose only.
+@@ -257,7 +253,6 @@ struct LayerStackFlags {
+ 
+       uint32_t hdr_present : 1;  //!< Set if stack has HDR content
+ 
+-      uint32_t sideband_present : 1; //!< Set if stack has sideband content
+     };
+ 
+     uint32_t flags = 0;               //!< For initialization purpose only.
+diff --git a/sdm/libs/hwc2/Android.mk b/sdm/libs/hwc2/Android.mk
+index 1769831..9203b11 100644
+--- a/sdm/libs/hwc2/Android.mk
++++ b/sdm/libs/hwc2/Android.mk
+@@ -8,8 +8,7 @@ LOCAL_MODULE                  := hwcomposer.$(TARGET_BOARD_PLATFORM)
+ LOCAL_VENDOR_MODULE           := true
+ LOCAL_MODULE_RELATIVE_PATH    := hw
+ LOCAL_MODULE_TAGS             := optional
+-LOCAL_C_INCLUDES              := $(common_includes)\
+-                                 hardware/qcom/media/libsidebandstreamhandle
++LOCAL_C_INCLUDES              := $(common_includes)
+ LOCAL_HEADER_LIBRARIES        := display_headers
+ 
+ LOCAL_CFLAGS                  := -Wno-missing-field-initializers -Wno-unused-parameter \
+@@ -21,8 +20,7 @@ LOCAL_CLANG                   := true
+ LOCAL_SHARED_LIBRARIES        := libsdmcore libqservice libbinder libhardware libhardware_legacy \
+                                  libutils libcutils libsync libqdutils libqdMetaData libdl libdrmutils \
+                                  libpowermanager libsdmutils libc++ liblog libgrallocutils libdl \
+-                                 vendor.display.config@1.0_vendor libhidlbase libhidltransport \
+-                                 libsidebandstreamhandle
++                                 vendor.display.config@1.0_vendor libhidlbase libhidltransport
+ 
+ ifneq ($(TARGET_USES_GRALLOC1), true)
+     LOCAL_SHARED_LIBRARIES += libmemalloc
+@@ -40,8 +38,7 @@ LOCAL_SRC_FILES               := hwc_session.cpp \
+                                  hwc_layers.cpp \
+                                  hwc_callbacks.cpp \
+                                  ../hwc/cpuhint.cpp \
+-                                 ../hwc/hwc_socket_handler.cpp \
+-                                 hwc_sideband.cpp
++                                 ../hwc/hwc_socket_handler.cpp
+ 
+ ifneq ($(TARGET_USES_GRALLOC1), true)
+     LOCAL_SRC_FILES += ../hwc/hwc_buffer_allocator.cpp
+diff --git a/sdm/libs/hwc2/hwc_display.cpp b/sdm/libs/hwc2/hwc_display.cpp
+index d4b81f3..82c0c2f 100644
+--- a/sdm/libs/hwc2/hwc_display.cpp
++++ b/sdm/libs/hwc2/hwc_display.cpp
+@@ -367,8 +367,6 @@ void HWCDisplay::BuildLayerStack() {
+       layer->flags.skip = true;
+     } else if (hwc_layer->GetClientRequestedCompositionType() == HWC2::Composition::SolidColor) {
+       layer->flags.solid_fill = true;
+-    } else if (hwc_layer->GetClientRequestedCompositionType() == HWC2::Composition::Sideband) {
+-      layer->flags.sideband = true;
+     }
+ 
+     if (!hwc_layer->SupportedDataspace()) {
+@@ -413,10 +411,6 @@ void HWCDisplay::BuildLayerStack() {
+       layer_stack_.flags.skip_present = true;
+     }
+ 
+-    if (layer->flags.sideband) {
+-      layer_stack_.flags.sideband_present = true;
+-    }
+-
+     if (hwc_layer->GetClientRequestedCompositionType() == HWC2::Composition::Cursor) {
+       // Currently we support only one HWCursor & only at top most z-order
+       if ((*layer_set_.rbegin())->GetId() == hwc_layer->GetId()) {
+@@ -1034,7 +1028,7 @@ HWC2::Error HWCDisplay::PostCommitLayerStack(int32_t *out_retire_fence) {
+     if (!flush_) {
+       // If swapinterval property is set to 0 or for single buffer layers, do not update f/w
+       // release fences and discard fences from driver
+-      if (swap_interval_zero_ || layer->flags.single_buffer || layer->flags.sideband) {
++      if (swap_interval_zero_ || layer->flags.single_buffer) {
+         close(layer_buffer->release_fence_fd);
+         layer_buffer->release_fence_fd = -1;
+       } else if (layer->composition != kCompositionGPU) {
+diff --git a/sdm/libs/hwc2/hwc_layers.cpp b/sdm/libs/hwc2/hwc_layers.cpp
+index 61bd72f..edb03b8 100644
+--- a/sdm/libs/hwc2/hwc_layers.cpp
++++ b/sdm/libs/hwc2/hwc_layers.cpp
+@@ -119,7 +119,7 @@ HWC2::Error HWCLayer::SetLayerBuffer(buffer_handle_t buffer, int32_t acquire_fen
+   layer_buffer->unaligned_height = UINT32(handle->unaligned_height);
+ 
+   layer_buffer->format = GetSDMFormat(handle->format, handle->flags);
+-  if (!layer_buffer->flags.sideband && SetMetaData(const_cast<private_handle_t *>(handle), layer_) != kErrorNone) {
++  if (SetMetaData(const_cast<private_handle_t *>(handle), layer_) != kErrorNone) {
+     return HWC2::Error::BadLayer;
+   }
+ 
+@@ -205,8 +205,6 @@ HWC2::Error HWCLayer::SetLayerCompositionType(HWC2::Composition type) {
+       break;
+     case HWC2::Composition::Cursor:
+       break;
+-    case HWC2::Composition::Sideband:
+-      break;
+     case HWC2::Composition::Invalid:
+       return HWC2::Error::BadParameter;
+     default:
+@@ -245,27 +243,6 @@ HWC2::Error HWCLayer::SetLayerPlaneAlpha(float alpha) {
+   return HWC2::Error::None;
+ }
+ 
+-HWC2::Error HWCLayer::SetLayerSidebandStream(android::sp<SidebandStreamBuf> buf) {
+-  private_handle_t * handle = buf->mSBHandle;
+-
+-  // mark buffer as sideband
+-  layer_->input_buffer.flags.sideband = true;
+-
+-  // setup layer buffer
+-  SetLayerBuffer(handle, -1);
+-
+-  // no SetLayerSourceCrop for sideband stream layer
+-  layer_->src_rect.left = 0;
+-  layer_->src_rect.top = 0;
+-  layer_->src_rect.right = FLOAT(handle->width);
+-  layer_->src_rect.bottom = FLOAT(handle->height);
+-
+-  // bookeep current buffer
+-  mSidebandStreamBuffer = buf;
+-
+-  return HWC2::Error::None;
+-}
+-
+ HWC2::Error HWCLayer::SetLayerSourceCrop(hwc_frect_t crop) {
+   LayerRect src_rect = {};
+   SetRect(crop, &src_rect);
+@@ -711,9 +688,6 @@ void HWCLayer::SetComposition(const LayerComposition &sdm_composition) {
+     case kCompositionHWCursor:
+       hwc_composition = HWC2::Composition::Cursor;
+       break;
+-    case kCompositionSideband:
+-      hwc_composition = HWC2::Composition::Sideband;
+-      break;
+     default:
+       hwc_composition = HWC2::Composition::Device;
+       break;
+diff --git a/sdm/libs/hwc2/hwc_layers.h b/sdm/libs/hwc2/hwc_layers.h
+index c089c54..99a6939 100644
+--- a/sdm/libs/hwc2/hwc_layers.h
++++ b/sdm/libs/hwc2/hwc_layers.h
+@@ -36,7 +36,6 @@
+ #include <set>
+ #include "core/buffer_allocator.h"
+ #include "hwc_buffer_allocator.h"
+-#include "hwc_sideband.h"
+ 
+ namespace sdm {
+ 
+@@ -62,7 +61,6 @@ class HWCLayer {
+   uint32_t GetZ() const { return z_; }
+   hwc2_layer_t GetId() const { return id_; }
+   Layer *GetSDMLayer() { return layer_; }
+-  android::sp<SidebandStreamBuf> mSidebandStreamBuffer;
+ 
+   HWC2::Error SetLayerBlendMode(HWC2::BlendMode mode);
+   HWC2::Error SetLayerBuffer(buffer_handle_t buffer, int32_t acquire_fence);
+@@ -76,7 +74,6 @@ class HWCLayer {
+   HWC2::Error SetLayerTransform(HWC2::Transform transform);
+   HWC2::Error SetLayerVisibleRegion(hwc_region_t visible);
+   HWC2::Error SetLayerZOrder(uint32_t z);
+-  HWC2::Error SetLayerSidebandStream(android::sp<SidebandStreamBuf> buf);
+   void SetComposition(const LayerComposition &sdm_composition);
+   HWC2::Composition GetClientRequestedCompositionType() { return client_requested_; }
+   void UpdateClientCompositionType(HWC2::Composition type) { client_requested_ = type; }
+diff --git a/sdm/libs/hwc2/hwc_session.cpp b/sdm/libs/hwc2/hwc_session.cpp
+index 6210c75..63430b0 100644
+--- a/sdm/libs/hwc2/hwc_session.cpp
++++ b/sdm/libs/hwc2/hwc_session.cpp
+@@ -42,7 +42,6 @@
+ #include "hwc_debugger.h"
+ #include "hwc_display_primary.h"
+ #include "hwc_display_virtual.h"
+-#include "hwc_sideband.h"
+ 
+ #define __CLASS__ "HWCSession"
+ 
+@@ -327,11 +326,10 @@ void HWCSession::GetCapabilities(struct hwc2_device *device, uint32_t *outCount,
+     return;
+   }
+ 
+-  if (outCapabilities != nullptr && *outCount >= 2) {
++  if (outCapabilities != nullptr && *outCount >= 1) {
+     outCapabilities[0] = HWC2_CAPABILITY_SKIP_CLIENT_COLOR_TRANSFORM;
+-    outCapabilities[1] = HWC2_CAPABILITY_SIDEBAND_STREAM;
+   }
+-  *outCount = 2;
++  *outCount = 1;
+ }
+ 
+ template <typename PFN, typename T>
+@@ -384,28 +382,7 @@ int32_t HWCSession::CreateVirtualDisplay(hwc2_device_t *device, uint32_t width,
+ int32_t HWCSession::DestroyLayer(hwc2_device_t *device, hwc2_display_t display,
+                                  hwc2_layer_t layer) {
+   SCOPE_LOCK(locker_);
+-  if (!device)
+-    return HWC2_ERROR_BAD_DISPLAY;
+-
+-  HWCSession *hwc_session = static_cast<HWCSession *>(device);
+-  int32_t ret = CallDisplayFunction(device, display, &HWCDisplay::DestroyLayer, layer);
+-
+-  std::vector<int32_t> removeList;
+-  for (auto & sbstream : hwc_session->mSidebandStreamList) {
+-    if (sbstream.second->HasLayer(layer)) {
+-      if (sbstream.second->RemoveLayer(layer) == HWC2_ERROR_NO_RESOURCES) {
+-        removeList.push_back(sbstream.first);
+-      }
+-    }
+-  }
+-
+-  for (auto stream_id : removeList) {
+-    auto sbstream = hwc_session->mSidebandStreamList[stream_id];
+-    hwc_session->mSidebandStreamList.erase(stream_id);
+-    delete sbstream;
+-  }
+-
+-  return ret;
++  return CallDisplayFunction(device, display, &HWCDisplay::DestroyLayer, layer);
+ }
+ 
+ int32_t HWCSession::DestroyVirtualDisplay(hwc2_device_t *device, hwc2_display_t display) {
+@@ -663,46 +640,6 @@ static int32_t SetLayerPlaneAlpha(hwc2_device_t *device, hwc2_display_t display,
+                                        alpha);
+ }
+ 
+-int32_t HWCSession::SetLayerSidebandStream(hwc2_device_t *device, hwc2_display_t display, hwc2_layer_t layer,
+-                                  buffer_handle_t stream) {
+-  int32_t stream_id;
+-  HWCSidebandStream *stm;
+-
+-  if (android::SidebandHandleBase::validate(stream))
+-    return HWC2_ERROR_NOT_VALIDATED;
+-
+-  const android::SidebandHandleBase * sb_nativeHandle_ = static_cast<const android::SidebandHandleBase *>(stream);
+-  stream_id = sb_nativeHandle_->getSidebandHandleId();
+-
+-  HWCSession *hwc_session = static_cast<HWCSession *>(device);
+-  if (hwc_session->mSidebandStreamList.count(stream_id) == 0) {
+-    //No active sideband thread for this stream, create one.
+-    stm = new HWCSidebandStream(device, stream);
+-    hwc_session->mSidebandStreamList[stream_id] = stm;
+-  } else {
+-    //sideband thread exist for this stream, Get the thread handle.
+-    stm = hwc_session->mSidebandStreamList[stream_id];
+-  }
+-
+-  //SF will always clone stream for sideband, delete them here to avoid memory/fd leak
+-  native_handle_t* native_handle = const_cast<native_handle_t*>(stream);
+-  native_handle_close(native_handle);
+-  native_handle_delete(native_handle);
+-
+-  if (!stm->HasLayer(layer)) {
+-    //add new layer as a listner to this sideband stream
+-    stm->AddLayer(layer, display);
+-  }
+-
+-  //pickup most recent sideband stream buffer
+-  android::sp<SidebandStreamBuf> buf = stm->GetBuffer();
+-  if (buf != nullptr) {
+-    CallLayerFunction(device, display, layer, &HWCLayer::SetLayerSidebandStream, buf);
+-  }
+-
+-  return HWC2_ERROR_NONE;
+-}
+-
+ static int32_t SetLayerSourceCrop(hwc2_device_t *device, hwc2_display_t display, hwc2_layer_t layer,
+                                   hwc_frect_t crop) {
+   return HWCSession::CallLayerFunction(device, display, layer, &HWCLayer::SetLayerSourceCrop, crop);
+@@ -889,8 +826,8 @@ hwc2_function_pointer_t HWCSession::GetFunction(struct hwc2_device *device,
+       return AsFP<HWC2_PFN_SET_LAYER_DISPLAY_FRAME>(SetLayerDisplayFrame);
+     case HWC2::FunctionDescriptor::SetLayerPlaneAlpha:
+       return AsFP<HWC2_PFN_SET_LAYER_PLANE_ALPHA>(SetLayerPlaneAlpha);
+-    case HWC2::FunctionDescriptor::SetLayerSidebandStream:
+-      return AsFP<HWC2_PFN_SET_LAYER_SIDEBAND_STREAM>(SetLayerSidebandStream);
++    // Sideband stream is not supported
++    // case HWC2::FunctionDescriptor::SetLayerSidebandStream:
+     case HWC2::FunctionDescriptor::SetLayerSourceCrop:
+       return AsFP<HWC2_PFN_SET_LAYER_SOURCE_CROP>(SetLayerSourceCrop);
+     case HWC2::FunctionDescriptor::SetLayerSurfaceDamage:
+diff --git a/sdm/libs/hwc2/hwc_session.h b/sdm/libs/hwc2/hwc_session.h
+index 78ead2c..ce992e0 100644
+--- a/sdm/libs/hwc2/hwc_session.h
++++ b/sdm/libs/hwc2/hwc_session.h
+@@ -117,8 +117,6 @@ class HWCSession : hwc2_device_t, public IDisplayConfig, public qClient::BnQClie
+                               int32_t /*android_color_mode_t*/ int_mode);
+   static int32_t SetColorTransform(hwc2_device_t *device, hwc2_display_t display,
+                                    const float *matrix, int32_t /*android_color_transform_t*/ hint);
+-  static int32_t SetLayerSidebandStream(hwc2_device_t *device, hwc2_display_t display, hwc2_layer_t layer,
+-                                  buffer_handle_t stream);
+ 
+  private:
+   static const int kExternalConnectionTimeoutMs = 500;
+@@ -220,8 +218,6 @@ class HWCSession : hwc2_device_t, public IDisplayConfig, public qClient::BnQClie
+   qService::QService *qservice_ = NULL;
+   HWCSocketHandler socket_handler_;
+   Locker callbacks_lock_;
+-  friend class HWCSidebandStream;
+-  std::map<int32_t, HWCSidebandStream*> mSidebandStreamList;
+ };
+ 
+ }  // namespace sdm
+diff --git a/sdm/libs/hwc2/hwc_sideband.cpp b/sdm/libs/hwc2/hwc_sideband.cpp
+deleted file mode 100644
+index 7ad4fb9..0000000
+--- a/sdm/libs/hwc2/hwc_sideband.cpp
++++ /dev/null
+@@ -1,197 +0,0 @@
+-/*
+-* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+-*
+-* Redistribution and use in source and binary forms, with or without
+-* modification, are permitted provided that the following conditions are
+-* met:
+-*     * Redistributions of source code must retain the above copyright
+-*       notice, this list of conditions and the following disclaimer.
+-*     * Redistributions in binary form must reproduce the above
+-*       copyright notice, this list of conditions and the following
+-*       disclaimer in the documentation and/or other materials provided
+-*       with the distribution.
+-*     * Neither the name of The Linux Foundation nor the names of its
+-*       contributors may be used to endorse or promote products derived
+-*       from this software without specific prior written permission.
+-*
+-* THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+-* WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+-* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+-* ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+-* BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+-* CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+-* SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+-* BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+-* WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+-* OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+-* IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+-*/
+-
+-#include <sys/resource.h>
+-#include <sys/prctl.h>
+-#include <utils/constants.h>
+-#include <utils/String16.h>
+-#include <utils/debug.h>
+-#include <gralloc_priv.h>
+-#include "hwc_buffer_sync_handler.h"
+-#include "hwc_session.h"
+-
+-#define __CLASS__ "HWCSideband"
+-
+-namespace sdm {
+-
+-SidebandStreamBuf::~SidebandStreamBuf(void) {
+-  if (mHandle) {
+-    mHandle->releaseBuffer(mIdx);
+-    delete mSBHandle;
+-  }
+-}
+-
+-HWCSidebandStream::HWCSidebandStream(hwc2_device_t *device, buffer_handle_t handle)
+-  :mDevice(device) {
+-
+-  mNativeHandle = native_handle_clone(handle);
+-
+-  android::SidebandStreamHandle * sidebandHandle = SidebandStreamLoader::GetSidebandStreamHandle();
+-  if (sidebandHandle && sidebandHandle->mHandleConsumer) {
+-    sb_nativeHandle_ = sidebandHandle->mHandleConsumer(mNativeHandle);
+-    if (sb_nativeHandle_) {
+-      if (pthread_create(&sideband_thread_, NULL, &SidebandStreamThread, this) < 0) {
+-        DLOGE("Failed to start thread %p\n", sb_nativeHandle_);
+-      }
+-    } else {
+-      DLOGE("Failed to create SidebandStream consumer");
+-    }
+-  } else {
+-    DLOGE("Failed to load SidebandStreamHandler");
+-  }
+-}
+-
+-HWCSidebandStream::~HWCSidebandStream() {
+-  sideband_thread_exit_ = true;
+-  pthread_join(sideband_thread_, NULL);
+-  mStreamBuf_ = nullptr;
+-  if (sb_nativeHandle_)
+-    delete sb_nativeHandle_;
+-  native_handle_close(mNativeHandle);
+-  native_handle_delete(mNativeHandle);
+-}
+-
+-int32_t HWCSidebandStream::AddLayer(hwc2_layer_t layer, hwc2_display_t display) {
+-  SCOPE_LOCK(mSidebandLock_);
+-  mLayers[layer] = display;
+-  return 0;
+-}
+-
+-int32_t HWCSidebandStream::RemoveLayer(hwc2_layer_t layer) {
+-  SCOPE_LOCK(mSidebandLock_);
+-  mLayers.erase(layer);
+-
+-  if (mLayers.size() == 0) {
+-    return HWC2_ERROR_NO_RESOURCES;
+-  }
+-
+-  return 0;
+-}
+-
+-bool HWCSidebandStream::HasLayer(hwc2_layer_t layer) {
+-  SCOPE_LOCK(mSidebandLock_);
+-  return mLayers.count(layer) > 0;
+-}
+-
+-int32_t HWCSidebandStream::SetBuffer(android::sp<SidebandStreamBuf> buf) {
+-  SCOPE_LOCK(mSidebandLock_);
+-  mStreamBuf_ = buf;
+-  return 0;
+-}
+-
+-android::sp<SidebandStreamBuf> HWCSidebandStream::GetBuffer(void) {
+-  SCOPE_LOCK(mSidebandLock_);
+-  return mStreamBuf_;
+-}
+-
+-void *HWCSidebandStream::SidebandStreamThread(void *context) {
+-  if (context) {
+-    return reinterpret_cast<HWCSidebandStream *>(context)->SidebandThreadHandler();
+-  }
+-
+-  return NULL;
+-}
+-
+-void *HWCSidebandStream::SidebandThreadHandler(void) {
+-  HWCSession *hwc_session = static_cast<HWCSession *>(mDevice);
+-
+-  setpriority(PRIO_PROCESS, 0, HAL_PRIORITY_URGENT_DISPLAY);
+-  android::status_t result = android::NO_ERROR;
+-  int width, height, buf_idx, buf_fd, format;
+-  unsigned int size;
+-
+-  width = sb_nativeHandle_->getBufferWidth();
+-  height = sb_nativeHandle_->getBufferHeight();
+-  size = (unsigned int)sb_nativeHandle_->getBufferSize();
+-
+-  while (!sideband_thread_exit_) {
+-    result = sb_nativeHandle_->acquireBuffer(&buf_idx, 50);
+-    if (result==android::NO_ERROR ){
+-      android::sp<SidebandStreamBuf> ptr = new SidebandStreamBuf;
+-      buf_fd = sb_nativeHandle_->getBufferFd(buf_idx);
+-      format = sb_nativeHandle_->getColorFormat();
+-
+-#if USE_GRALLOC1
+-      ptr->mSBHandle = new private_handle_t(buf_fd,
+-                            -1,
+-                            0,
+-                            width,   //buffer width
+-                            height,  //buffer height
+-                            width,   //image width
+-                            height,  //image height
+-                            format,
+-                            BUFFER_TYPE_VIDEO,
+-                            size,
+-                            GRALLOC1_PRODUCER_USAGE_NONE,
+-                            GRALLOC1_CONSUMER_USAGE_NONE);
+-#else
+-      ptr->mSBHandle = new private_handle_t(buf_fd,
+-                            size,
+-                            0,
+-                            BUFFER_TYPE_VIDEO,
+-                            format,
+-                            width,
+-                            height,
+-                            -1,
+-                            0,
+-                            0,
+-                            width,
+-                            height);
+-#endif
+-      ptr->mHandle = sb_nativeHandle_;
+-      ptr->mIdx = buf_idx;
+-
+-      SetBuffer(ptr);
+-
+-      std::bitset<32> bit_mask_display_refresh = 0;
+-      for(auto & layer : mLayers) {
+-        bit_mask_display_refresh[(size_t)layer.second] = 1;
+-      }
+-      for (uint32_t i = HWC_DISPLAY_PRIMARY; i < kOrderMax + MAX_VIRTUAL_DISPLAY_NUM; i++) {
+-        if (bit_mask_display_refresh[i]) {
+-          hwc_session->Refresh(i);
+-        }
+-      }
+-    }
+-  }
+-
+-  return NULL;
+-}
+-
+-android::SidebandStreamHandle * SidebandStreamLoader::handle_inst_ = NULL;
+-
+-android::SidebandStreamHandle * SidebandStreamLoader::GetSidebandStreamHandle(void) {
+-  if (!handle_inst_) {
+-    handle_inst_ = new android::SidebandStreamHandle;
+-    handle_inst_->init();
+-  }
+-  return handle_inst_;
+-}
+-
+-}  // namespace sdm
+diff --git a/sdm/libs/hwc2/hwc_sideband.h b/sdm/libs/hwc2/hwc_sideband.h
+deleted file mode 100644
+index 6c67765..0000000
+--- a/sdm/libs/hwc2/hwc_sideband.h
++++ /dev/null
+@@ -1,82 +0,0 @@
+-/*
+-* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+-*
+-* Redistribution and use in source and binary forms, with or without
+-* modification, are permitted provided that the following conditions are
+-* met:
+-*     * Redistributions of source code must retain the above copyright
+-*       notice, this list of conditions and the following disclaimer.
+-*     * Redistributions in binary form must reproduce the above
+-*       copyright notice, this list of conditions and the following
+-*       disclaimer in the documentation and/or other materials provided
+-*       with the distribution.
+-*     * Neither the name of The Linux Foundation nor the names of its
+-*       contributors may be used to endorse or promote products derived
+-*       from this software without specific prior written permission.
+-*
+-* THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+-* WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+-* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+-* ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+-* BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+-* CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+-* SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+-* BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+-* WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+-* OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+-* IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+-*/
+-
+-#ifndef __HWC_SIDEBAND_H__
+-#define __HWC_SIDEBAND_H__
+-
+-#include <hardware/hwcomposer2.h>
+-#include <utils/locker.h>
+-#include <utils/StrongPointer.h>
+-#include <utils/LightRefBase.h>
+-#include <SidebandStreamHandle.h>
+-#include <map>
+-
+-namespace sdm {
+-
+-  struct SidebandStreamBuf : public android::LightRefBase<SidebandStreamBuf> {
+-    private_handle_t *mSBHandle = nullptr;
+-    android::SidebandHandleBase *mHandle = nullptr;
+-    int32_t mIdx = 0;
+-    ~SidebandStreamBuf(void);
+-  };
+-
+-  class HWCSidebandStream {
+-   public:
+-    int32_t AddLayer(hwc2_layer_t layer, hwc2_display_t display);
+-    int32_t RemoveLayer(hwc2_layer_t layer);
+-    bool HasLayer(hwc2_layer_t layer);
+-    int32_t SetBuffer(android::sp<SidebandStreamBuf> buf);
+-    android::sp<SidebandStreamBuf> GetBuffer(void);
+-    static void *SidebandStreamThread(void *context);
+-    void *SidebandThreadHandler();
+-    HWCSidebandStream(hwc2_device_t *device, buffer_handle_t handle);
+-    ~HWCSidebandStream();
+-
+-   private:
+-    std::map<hwc2_layer_t, hwc2_display_t> mLayers;
+-    Locker mSidebandLock_;
+-    hwc2_device_t *mDevice = NULL;
+-    native_handle_t *mNativeHandle = NULL;
+-    android::SidebandHandleBase *sb_nativeHandle_ = NULL;
+-    android::sp<SidebandStreamBuf> mStreamBuf_;
+-    pthread_t sideband_thread_ = {};
+-    bool sideband_thread_exit_ = false;
+-  };
+-
+-  class SidebandStreamLoader {
+-   private:
+-    static android::SidebandStreamHandle * handle_inst_;
+-    explicit SidebandStreamLoader(void){}
+-   public:
+-    static android::SidebandStreamHandle * GetSidebandStreamHandle(void);
+-  };
+-
+-}  // namespace sdm
+-
+-#endif  // __HWC_SESSION_H__
+-- 
+1.9.1
+
