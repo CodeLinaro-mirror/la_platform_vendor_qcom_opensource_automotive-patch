@@ -1,0 +1,32 @@
+From 3737e45cd438b0eeb08be302337d76d51e4b6f05 Mon Sep 17 00:00:00 2001
+From: Neeraj Soni <neersoni@codeaurora.org>
+Date: Mon, 12 Feb 2018 12:35:48 +0530
+Subject: [PATCH] fs: ext4: Disable inode check for FBE
+
+To set encryption policy in first boot inode
+check gives failure. Remove it.
+
+Change-Id: I26d55ba1962ecff5e19b01a56b0a4b2220a9ed13
+Signed-off-by: Neeraj Soni <neersoni@codeaurora.org>
+---
+ fs/ext4/ioctl.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/fs/ext4/ioctl.c b/fs/ext4/ioctl.c
+index 3a25946..a7794a2 100644
+--- a/fs/ext4/ioctl.c
++++ b/fs/ext4/ioctl.c
+@@ -691,8 +691,8 @@ encryption_policy_out:
+ 		struct ext4_encryption_policy policy;
+ 		int err = 0;
+ 
+-		if (!ext4_encrypted_inode(inode))
+-			return -ENOENT;
++		/*if (!ext4_encrypted_inode(inode))
++			return -ENOENT;*/
+ 		err = ext4_get_policy(inode, &policy);
+ 		if (err)
+ 			return err;
+-- 
+1.9.1
+
