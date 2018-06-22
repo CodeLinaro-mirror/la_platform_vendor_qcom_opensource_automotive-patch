@@ -1,0 +1,27 @@
+From dacc22998928318c465489c6af18c7eeea4ce9f6 Mon Sep 17 00:00:00 2001
+From: Anthony Mah <amah@codeaurora.org>
+Date: Thu, 21 Jun 2018 18:55:21 -0700
+Subject: [PATCH] ARM: dts: msm: Single HDMI display config ADP Lite
+
+Change-Id: I9382da68518f310cdefac27c10d514b256a2b6bc
+Signed-off-by: Anthony Mah <amah@codeaurora.org>
+---
+ arch/arm/boot/dts/qcom/msm8996pro-auto-adp-lite.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm/boot/dts/qcom/msm8996pro-auto-adp-lite.dts b/arch/arm/boot/dts/qcom/msm8996pro-auto-adp-lite.dts
+index 02f5dbc..8a485fc 100644
+--- a/arch/arm/boot/dts/qcom/msm8996pro-auto-adp-lite.dts
++++ b/arch/arm/boot/dts/qcom/msm8996pro-auto-adp-lite.dts
+@@ -61,7 +61,7 @@
+ };
+ 
+ &sde_kms {
+-	connectors = <&sde_hdmi_tx &sde_hdmi &dsi_adv_7533_1>;
++	connectors = <&sde_hdmi_tx &sde_hdmi>;
+ };
+ 
+ &pil_modem {
+-- 
+1.9.1
+
