@@ -1,0 +1,44 @@
+From a51a8531751159ffa2163f11c82042831f6a9c72 Mon Sep 17 00:00:00 2001
+From: Srikanth Kalidasa <skalid@codeaurora.org>
+Date: Tue, 3 Jul 2018 14:41:22 +0530
+Subject: [PATCH] ToAvoid holding of wake lock for longer period of time after
+ reboot from Car play services
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+   Since Vehicle HAL doesn’t support power state yet, it is going in
+   to the STATE_ON_FULL , hence this is will acquire FULL_WAKE_LOCK,
+   and never will go in to suspend state.By Commenting these code,
+   we could able to achieve the XO / Suspend  within 1 minutes
+   CR 2243868
+
+Change-Id: Iaa0995208f312e8460ff7bb8d7b26a0c5248b80c
+---
+ service/src/com/android/car/CarPowerManagementService.java | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/service/src/com/android/car/CarPowerManagementService.java b/service/src/com/android/car/CarPowerManagementService.java
+index 4eb04b4..6e407eb 100644
+--- a/service/src/com/android/car/CarPowerManagementService.java
++++ b/service/src/com/android/car/CarPowerManagementService.java
+@@ -149,9 +149,13 @@ public class CarPowerManagementService implements CarServiceBase,
+                         + "initialization");
+             }
+         } else {
+-            Log.w(CarLog.TAG_POWER, "Vehicle hal does not support power state yet.");
+-            onApPowerStateChange(new PowerState(PowerHalService.STATE_ON_FULL, 0));
+-            mSystemInterface.switchToFullWakeLock();
++            // Since Vehicle HAL doesn’t support power state yet, it is going in to the
++            // STATE_ON_FULL hence this is will acquire FULL_WAKE_LOCK, and never will go
++            // in to suspend state. By Commenting these code, we could able to achieve
++            // the XO / Suspend  within 1 minutes
++            // Log.w(CarLog.TAG_POWER, "Vehicle hal does not support power state yet.");
++            // onApPowerStateChange(new PowerState(PowerHalService.STATE_ON_FULL, 0));
++            // mSystemInterface.switchToFullWakeLock();
+         }
+         mSystemInterface.startDisplayStateMonitoring(this);
+     }
+-- 
+1.9.1
+
