@@ -1,34 +1,20 @@
-From 1a67e43fd6b28716d009eab86f66aa1da89fc43c Mon Sep 17 00:00:00 2001
+From 3e6db0a842db6a93f42e816f0d46939cebda28d0 Mon Sep 17 00:00:00 2001
 From: Vivek Kumar <vivekuma@codeaurora.org>
-Date: Thu, 5 Jul 2018 14:58:54 +0530
-Subject: [PATCH] Base floating patch for LA-GVM. Updates the kernel to boot as
- GVM.
+Date: Tue, 17 Jul 2018 14:12:08 +0530
+Subject: [PATCH 1/2] Floating Patch: LAGVM kernel patch This is a floating
+ patch for kernel to run LA as guest.
 
-Change-Id: I3c0a9a8965a60518a65a94beeb8d18b33b0798f2
+Change-Id: I66b62c0ceeaeadbfb5e739998f593f2b0e275ad0
 Signed-off-by: Vivek Kumar <vivekuma@codeaurora.org>
 ---
- arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts |  1 +
- arch/arm64/kernel/head.S                                |  4 ++++
- drivers/amba/bus.c                                      | 12 ++++++++++++
- drivers/gpu/drm/msm/Kconfig                             |  1 +
- drivers/soc/qcom/boot_marker.c                          | 13 +------------
- drivers/soc/qcom/watchdog_v2.c                          | 16 ++++++++++++++++
- drivers/tty/serial/amba-pl011.c                         |  4 ++++
- kernel/panic.c                                          |  9 +++++++++
- 8 files changed, 48 insertions(+), 12 deletions(-)
+ arch/arm64/kernel/head.S        |  4 ++++
+ drivers/amba/bus.c              | 12 ++++++++++++
+ drivers/soc/qcom/boot_marker.c  | 13 +------------
+ drivers/soc/qcom/watchdog_v2.c  | 16 ++++++++++++++++
+ drivers/tty/serial/amba-pl011.c |  4 ++++
+ kernel/panic.c                  |  9 +++++++++
+ 6 files changed, 46 insertions(+), 12 deletions(-)
 
-diff --git a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
-index 304a2ad..4e13dfab 100644
---- a/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
-+++ b/arch/arm/boot/dts/qcom/vplatform-lfv-msm8996-ivi-la.dts
-@@ -57,6 +57,7 @@
- 	qcom,msm-audio-ion-vm {
- 		compatible = "qcom,msm-audio-ion-vm";
- 		qcom,smmu-enabled;
-+		status = "okay";
- 	};
- 
- 	qcom,hab {
 diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
 index b8121a5..51d9801 100644
 --- a/arch/arm64/kernel/head.S
@@ -74,18 +60,6 @@ index 1accc01..261442e 100644
  /*
   * These are the device model conversion veneers; they convert the
   * device model structures to our more specific structures.
-diff --git a/drivers/gpu/drm/msm/Kconfig b/drivers/gpu/drm/msm/Kconfig
-index cb3b25d..407a276 100644
---- a/drivers/gpu/drm/msm/Kconfig
-+++ b/drivers/gpu/drm/msm/Kconfig
-@@ -4,6 +4,7 @@ config DRM_MSM
- 	depends on DRM
- 	depends on ARCH_QCOM || (ARM && COMPILE_TEST)
- 	depends on OF
-+	depends on !MSM_GVM_QUIN
- 	select REGULATOR
- 	select DRM_KMS_HELPER
- 	select DRM_PANEL
 diff --git a/drivers/soc/qcom/boot_marker.c b/drivers/soc/qcom/boot_marker.c
 index 0b72d76..8435f73 100644
 --- a/drivers/soc/qcom/boot_marker.c
