@@ -1,0 +1,46 @@
+From f900f01736d12138f31b9ce125e93400625aef31 Mon Sep 17 00:00:00 2001
+From: Anthony Mah <amah@codeaurora.org>
+Date: Wed, 5 Sep 2018 16:20:19 -0700
+Subject: [PATCH] common: Fix factory data reset (FDR)
+
+Fix factory data reset for automotive.  Remap
+init.recovery.qcom.rc to target root, and add wait +
+symlink for bootdevice.
+
+Change-Id: I5be6b18c09d596f5022d290e2d1622cdd0a79d22
+Signed-off-by: Anthony Mah <amah@codeaurora.org>
+---
+ rootdir/Android.mk                | 2 +-
+ rootdir/etc/init.recovery.qcom.rc | 5 +++--
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/rootdir/Android.mk b/rootdir/Android.mk
+index 7c07f2e..a1d9652 100644
+--- a/rootdir/Android.mk
++++ b/rootdir/Android.mk
+@@ -80,7 +80,7 @@ LOCAL_MODULE       := init.recovery.qcom.rc
+ LOCAL_MODULE_TAGS  := optional eng
+ LOCAL_MODULE_CLASS := ETC
+ LOCAL_SRC_FILES    := etc/init.recovery.qcom.rc
+-LOCAL_MODULE_PATH  := $(TARGET_OUT_VENDOR_ETC)/init/hw
++LOCAL_MODULE_PATH  := $(TARGET_ROOT_OUT)
+ include $(BUILD_PREBUILT)
+ 
+ include $(CLEAR_VARS)
+diff --git a/rootdir/etc/init.recovery.qcom.rc b/rootdir/etc/init.recovery.qcom.rc
+index b672ae8..842e404 100644
+--- a/rootdir/etc/init.recovery.qcom.rc
++++ b/rootdir/etc/init.recovery.qcom.rc
+@@ -24,6 +24,7 @@
+ # OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+ # ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ #
++on fs
++    wait /dev/block/platform/soc/${ro.boot.bootdevice}
++    symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
+ 
+-on init
+-    write /sys/class/backlight/panel0-backlight/brightness 200
+-- 
+1.9.1
+
