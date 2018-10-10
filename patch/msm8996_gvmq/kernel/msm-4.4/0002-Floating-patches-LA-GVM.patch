@@ -1,35 +1,19 @@
-From 3e6db0a842db6a93f42e816f0d46939cebda28d0 Mon Sep 17 00:00:00 2001
+From 3abbcefac76d2ae764590f69c24f185d381fa480 Mon Sep 17 00:00:00 2001
 From: Vivek Kumar <vivekuma@codeaurora.org>
-Date: Tue, 17 Jul 2018 14:12:08 +0530
-Subject: [PATCH 1/2] Floating Patch: LAGVM kernel patch This is a floating
+Date: Wed, 10 Oct 2018 12:44:08 +0530
+Subject: [PATCH 1/2] Floating Patch: LA GVM Floating patch This is a floating
  patch for kernel to run LA as guest.
 
-Change-Id: I66b62c0ceeaeadbfb5e739998f593f2b0e275ad0
+Change-Id: I48dd37b8011ae8857392d940267bf961924e2392
 Signed-off-by: Vivek Kumar <vivekuma@codeaurora.org>
 ---
- arch/arm64/kernel/head.S        |  4 ++++
  drivers/amba/bus.c              | 12 ++++++++++++
  drivers/soc/qcom/boot_marker.c  | 13 +------------
- drivers/soc/qcom/watchdog_v2.c  | 16 ++++++++++++++++
+ drivers/soc/qcom/watchdog_v2.c  | 20 ++++++++++++++++++++
  drivers/tty/serial/amba-pl011.c |  4 ++++
  kernel/panic.c                  |  9 +++++++++
- 6 files changed, 46 insertions(+), 12 deletions(-)
+ 5 files changed, 46 insertions(+), 12 deletions(-)
 
-diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
-index b8121a5..51d9801 100644
---- a/arch/arm64/kernel/head.S
-+++ b/arch/arm64/kernel/head.S
-@@ -207,6 +207,10 @@ efi_header_end:
- 	__INIT
- 
- ENTRY(stext)
-+	ldr	x21, =0x004a3000                // read mpm timer
-+	ldr	x22, [x21]
-+	ldr	x21, =0x0066bf6b8               // store the mpm timer value to shared memory
-+	str	x22, [x21]
- 	bl	preserve_boot_args
- 	bl	el2_setup			// Drop to EL1, w20=cpu_boot_mode
- 	adrp	x24, __PHYS_OFFSET
 diff --git a/drivers/amba/bus.c b/drivers/amba/bus.c
 index 1accc01..261442e 100644
 --- a/drivers/amba/bus.c
@@ -86,7 +70,7 @@ index 0b72d76..8435f73 100644
  
  void place_marker(const char *name)
 diff --git a/drivers/soc/qcom/watchdog_v2.c b/drivers/soc/qcom/watchdog_v2.c
-index 3528cb0..4cb4c23 100644
+index 3528cb0..2bbc04f 100644
 --- a/drivers/soc/qcom/watchdog_v2.c
 +++ b/drivers/soc/qcom/watchdog_v2.c
 @@ -31,6 +31,9 @@
@@ -126,6 +110,18 @@ index 3528cb0..4cb4c23 100644
  }
  
  static irqreturn_t wdog_bark_handler(int irq, void *dev_id)
+@@ -716,7 +732,11 @@ static void init_watchdog_data(struct msm_watchdog_data *wdog_dd)
+ 	wdog_dd->user_pet_complete = true;
+ 	wdog_dd->user_pet_enabled = false;
+ 	wake_up_process(wdog_dd->watchdog_task);
++#ifdef CONFIG_MSM_GVM_QUIN
++	init_timer(&wdog_dd->pet_timer);
++#else
+ 	init_timer_deferrable(&wdog_dd->pet_timer);
++#endif
+ 	wdog_dd->pet_timer.data = (unsigned long)wdog_dd;
+ 	wdog_dd->pet_timer.function = pet_task_wakeup;
+ 	wdog_dd->pet_timer.expires = jiffies + delay_time;
 diff --git a/drivers/tty/serial/amba-pl011.c b/drivers/tty/serial/amba-pl011.c
 index 2a2975c..35636ec 100644
 --- a/drivers/tty/serial/amba-pl011.c
