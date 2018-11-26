@@ -1,18 +1,20 @@
-From 3abbcefac76d2ae764590f69c24f185d381fa480 Mon Sep 17 00:00:00 2001
+From 06e1e1e079de1e3de32a6e3459c0a5fe06736c26 Mon Sep 17 00:00:00 2001
 From: Vivek Kumar <vivekuma@codeaurora.org>
-Date: Wed, 10 Oct 2018 12:44:08 +0530
-Subject: [PATCH 1/2] Floating Patch: LA GVM Floating patch This is a floating
- patch for kernel to run LA as guest.
+Date: Mon, 26 Nov 2018 12:20:20 +0530
+Subject: [PATCH] Floating Patch: LA GVM Floating patch
+
+This is a floating patch for kernel to
+run LA as guest.
 
 Change-Id: I48dd37b8011ae8857392d940267bf961924e2392
 Signed-off-by: Vivek Kumar <vivekuma@codeaurora.org>
 ---
  drivers/amba/bus.c              | 12 ++++++++++++
- drivers/soc/qcom/boot_marker.c  | 13 +------------
+ drivers/soc/qcom/boot_marker.c  | 14 +-------------
  drivers/soc/qcom/watchdog_v2.c  | 20 ++++++++++++++++++++
  drivers/tty/serial/amba-pl011.c |  4 ++++
  kernel/panic.c                  |  9 +++++++++
- 5 files changed, 46 insertions(+), 12 deletions(-)
+ 5 files changed, 46 insertions(+), 13 deletions(-)
 
 diff --git a/drivers/amba/bus.c b/drivers/amba/bus.c
 index 1accc01..261442e 100644
@@ -45,21 +47,22 @@ index 1accc01..261442e 100644
   * These are the device model conversion veneers; they convert the
   * device model structures to our more specific structures.
 diff --git a/drivers/soc/qcom/boot_marker.c b/drivers/soc/qcom/boot_marker.c
-index 0b72d76..8435f73 100644
+index 3827dce..ec49556 100644
 --- a/drivers/soc/qcom/boot_marker.c
 +++ b/drivers/soc/qcom/boot_marker.c
-@@ -64,19 +64,8 @@ static void _create_boot_marker(const char *name,
- }
+@@ -65,20 +65,8 @@ static void _create_boot_marker(const char *name,
  
  static void set_bootloader_stats(void)
--{
+ {
 -	_create_boot_marker("M - APPSBL Start - ",
 -		readl_relaxed(&boot_stats->bootloader_start));
 -	_create_boot_marker("M - APPSBL Display Init - ",
-+{	_create_boot_marker("M - Kernel Start  - ",
++	_create_boot_marker("M - Kernel Start  - ",
  		readl_relaxed(&boot_stats->bootloader_display));
 -	_create_boot_marker("M - APPSBL Early-Domain Start - ",
 -		readl_relaxed(&boot_stats->bootloader_early_domain_start));
+-	_create_boot_marker("M - APPSBL Early-Camera Start - ",
+-		readl_relaxed(&boot_stats->bootloader_early_camera_start));
 -	_create_boot_marker("D - APPSBL Kernel Load Time - ",
 -		readl_relaxed(&boot_stats->bootloader_load_kernel));
 -	_create_boot_marker("D - APPSBL Kernel Auth Time - ",
