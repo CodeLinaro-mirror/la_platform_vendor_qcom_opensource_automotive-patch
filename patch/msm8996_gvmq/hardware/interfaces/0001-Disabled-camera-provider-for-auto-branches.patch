@@ -1,0 +1,25 @@
+From 7bc677c4f6d005098d3cbcd958ea20d34d5f9689 Mon Sep 17 00:00:00 2001
+From: Suprith Malligere Shankaregowda <supgow@codeaurora.org>
+Date: Mon, 14 May 2018 16:58:10 +0530
+Subject: [PATCH] Disabled camera provider for auto branches
+
+Disabled mobile camera provider service for automotive branches as
+the service not exist in automotive branches
+
+Change-Id: Id7356c93e9a062c06f45b0f9d60e880dc3055a90
+---
+ .../provider/2.4/default/android.hardware.camera.provider@2.4-service.rc | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc b/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc
+index 8dcd84f..780ccdf 100644
+--- a/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc
++++ b/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc
+@@ -5,3 +5,4 @@ service camera-provider-2-4 /vendor/bin/hw/android.hardware.camera.provider@2.4-
+     ioprio rt 4
+     capabilities SYS_NICE
+     writepid /dev/cpuset/camera-daemon/tasks /dev/stune/foreground/tasks
++    disabled
+-- 
+1.9.1
+
